@@ -131,13 +131,14 @@ struct EditBudgetSheet: View {
                     .disabled(NewBudgetForm.amount(from: amountText) == nil)
                 }
             }
-            .confirmationDialog("Delete the \(category.displayName) budget?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            .alert("Delete the \(category.displayName) budget?", isPresented: $confirmingDelete) {
                 Button("Delete budget", role: .destructive) {
                     try? app.ledger.deleteBudget(category)
                     app.didEdit()
                     dismiss()
                     onDelete()
                 }
+                Button("Cancel", role: .cancel) {}
             } message: { Text("Its history and rollover go too. Transactions aren't affected.") }
             .onAppear { amountText = NSDecimalNumber(decimal: currentAmount).stringValue }
         }

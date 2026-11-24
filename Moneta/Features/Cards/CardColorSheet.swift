@@ -58,8 +58,9 @@ struct CardColorSheet: View {
                 }
             }
             .onAppear { nickname = current.name }
-            .confirmationDialog("Remove \(current.name)?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            .alert("Remove \(current.name)?", isPresented: $confirmingRemove) {
                 Button("Remove card", role: .destructive) { Task { await remove() } }
+                Button("Cancel", role: .cancel) {}
             } message: { Text(removeMessage) }
         }
     }
