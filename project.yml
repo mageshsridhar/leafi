@@ -1,0 +1,43 @@
+# Moneta Xcode project definition. Generate the .xcodeproj with: xcodegen generate
+name: Moneta
+options:
+  bundleIdPrefix: dev.moneta
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_TEAM: ""
+targets:
+  Moneta:
+    type: application
+    platform: iOS
+    sources: [Moneta]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.moneta.app
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Moneta
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+  MonetaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [MonetaTests]
+    dependencies:
+      - target: Moneta
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Moneta:
+    build:
+      targets:
+        Moneta: all
+        MonetaTests: [test]
+    test:
+      targets: [MonetaTests]
