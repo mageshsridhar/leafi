@@ -34,6 +34,8 @@ struct RootView: View {
         switch tab {
         case .wallet:
             WalletView()
+        case .budgets:
+            BudgetsView()
         default:
             // Budgets and Analytics arrive in their own PRs.
             ContentUnavailableView(tab.title, systemImage: tab.symbol, description: Text("Coming in a later PR."))
