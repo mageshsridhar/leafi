@@ -95,8 +95,9 @@ struct BudgetRow: View {
         let over = status.left < 0
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-                Text(status.category.displayName.prefix(1)).font(.subheadline.weight(.bold)).foregroundStyle(color)
-                    .frame(width: 36, height: 36).background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+                Image(systemName: status.category.symbol).font(.subheadline.weight(.semibold)).foregroundStyle(color)
+                    .frame(width: 36, height: 36).background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(status.category.displayName).font(.body.weight(.semibold))
@@ -118,7 +119,7 @@ struct BudgetRow: View {
             }
             ProgressBar(fraction: Progress.fraction(spent: status.spent, of: status.available),
                         pace: Progress.fraction(spent: status.pace, of: status.available),
-                        color: over ? Theme.negative : color, tick: .primary.opacity(0.6))
+                        color: over ? Theme.negative : color, tick: .primary)
         }
         .padding(.vertical, 12)
         .contentShape(Rectangle())

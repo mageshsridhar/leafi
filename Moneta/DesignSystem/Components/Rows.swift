@@ -113,8 +113,9 @@ struct ProgressBar: View {
                 Capsule().fill(track)
                 Capsule().fill(color).frame(width: geo.size.width * fraction)
                 if let pace {
-                    RoundedRectangle(cornerRadius: 1).fill(tick).frame(width: 2, height: height + 6)
-                        .offset(x: geo.size.width * min(1, max(0, pace)) - 1)
+                    // BR-4 pace tick: solid and taller than the bar so it reads at a glance.
+                    RoundedRectangle(cornerRadius: 1.5).fill(tick).frame(width: 3, height: height + 8)
+                        .offset(x: geo.size.width * min(1, max(0, pace)) - 1.5)
                 }
             }
         }
