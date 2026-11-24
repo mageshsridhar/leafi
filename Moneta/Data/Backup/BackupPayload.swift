@@ -1,0 +1,21 @@
+import Foundation
+
+/// What a backup holds (B-2): only the user's own data and preferences, never Plaid keys,
+/// access tokens or synced data. Fields are optional-tolerant so newer apps read older backups.
+struct BackupPayload: Codable, Equatable {
+    var version = 1
+    var cards: [Card] = []
+    var transactionEdits: [TransactionEdit] = []
+    var budgets: [Budget] = []
+    var recurringEdits: [RecurringEdit] = []
+    var preferences: Preferences
+
+    struct Card: Codable, Equatable { var accountID: String; var colorHex: String?; var nickname: String?; var countsTowardBudgets: Bool; var sortOrder: Int }
+    struct TransactionEdit: Codable, Equatable { var transactionID: String; var categoryOverride: String?; var isExcluded: Bool; var note: String? }
+    struct Budget: Codable, Equatable {
+        var category: String; var startMonth: String; var changes: [Change]
+        struct Change: Codable, Equatable { var month: String; var amount: Decimal?; var mode: String? }
+    }
+    struct RecurringEdit: Codable, Equatable { var streamID: String; var kindOverride: String?; var isHidden: Bool; var isTracked: Bool }
+    struct Preferences: Codable, Equatable { var requireFaceID: Bool; var backgroundRefresh: Bool; var theme: String }
+}

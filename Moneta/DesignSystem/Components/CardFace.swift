@@ -1,0 +1,80 @@
+import SwiftUI
+
+/// A card in its solid color (V-12, V-15). Used by the Wallet stack and Card detail.
+struct CardFace: View {
+    let card: Card
+    let bankLogo: Data?
+    let spent: Decimal
+    let monthName: String
+    var showsSpending = true
+
+    static let height: CGFloat = 200
+
+    private var style: CardStyle { CardStyle(hex: card.colorHex) }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HStack(alignment: .top) {
+                BankLogo(bankName: card.bankName, logo: bankLogo, style: style)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(card.name).font(.subheadline.weight(.semibold))
+                    Text(card.bankName).font(.caption2).opacity(0.65)
+                }
+                Spacer()
+                if showsSpending {
+                VStack(alignment: .trailing, spacing: 1) {
+                    let caption = SpendText.cardCaption(spent, month: monthName)
+                    Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text(caption.1).font(.caption2).opacity(0.65)
+                }
+                }
+            }
+            Spacer()
+            HStack {
+                if let mask = card.mask {
+                    Text("•••• \(mask)").font(.footnote.monospaced()).opacity(0.75)
+                }
+                if card.needsAttention {
+                    Label("Needs attention", systemImage: "exclamationmark.circle.fill")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.orange, in: Capsule()).foregroundStyle(.white)
+                }
+                Spacer()
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(LinearGradient(colors: [Color(hex: "#F3D27A"), Color(hex: "#B8913A")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 34, height: 24)
+            }
+        }
+        .foregroundStyle(style.foreground)
+        .padding(18)
+        .frame(height: Self.height)
+        .background(style.fill, in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            if style.needsOutline { RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }
+        }
+        .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(card.name), \(card.bankName), \(MoneyFormat.amount(spent)) spent in \(monthName)")
+    }
+}
+
+/// The bank's logo, or its initials on a contrasting square.
+struct BankLogo: View {
+    let bankName: String
+    let logo: Data?
+    let style: CardStyle
+
+    var body: some View {
+        Group {
+            if let logo, let image = UIImage(data: logo) {
+                Image(uiImage: image).resizable().scaledToFit().padding(3)
+            } else {
+                Text(CardStyle.initials(for: bankName)).font(.system(size: 10, weight: .bold))
+            }
+        }
+        .frame(width: 26, height: 26)
+        .foregroundStyle(style.logoForeground)
+        .background(style.logoBackground, in: RoundedRectangle(cornerRadius: 7))
+    }
+}
