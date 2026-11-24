@@ -20,9 +20,9 @@ struct SyncReport: Sendable {
 /// the store unchanged (S-2, S-3, S-7, E-14).
 @MainActor
 final class SyncEngine {
-    private let context: ModelContext
-    private let plaid: PlaidDataSource
-    private let secrets: SecretStore
+    let context: ModelContext
+    let plaid: PlaidDataSource
+    let secrets: SecretStore
 
     init(context: ModelContext, plaid: PlaidDataSource, secrets: SecretStore) {
         self.context = context
