@@ -76,6 +76,9 @@ struct WalletView: View {
             if !w.plans.isEmpty {
                 GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
             }
+            if let next = NextBill.text(from: (try? app.ledger.recurringStreams()) ?? [], today: w.today) {
+                NextBillLine(text: next)
+            }
         }
     }
 
