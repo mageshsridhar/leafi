@@ -33,8 +33,16 @@ struct GlassPill: View {
     }
 }
 
-/// A round translucent button on banners.
+/// Apple's minimum touch target.
+enum TouchTarget {
+    static let minimum: CGFloat = 44
+}
+
+/// A round translucent button on banners. Looks 32 pt, taps as 44 pt.
 struct BannerButton: View {
+    static let visualSize: CGFloat = 32
+    static let hitSize: CGFloat = TouchTarget.minimum
+
     let systemImage: String?
     var text: String?
     let label: String
@@ -45,9 +53,11 @@ struct BannerButton: View {
                 if let systemImage { Image(systemName: systemImage) } else { Text(text ?? "") }
             }
             .font(.footnote.weight(.semibold))
-            .frame(width: 32, height: 32)
+            .frame(width: Self.visualSize, height: Self.visualSize)
             .foregroundStyle(.white)
             .background(.white.opacity(0.22), in: Circle())
+            .frame(width: Self.hitSize, height: Self.hitSize)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(label)
     }

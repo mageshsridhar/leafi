@@ -62,8 +62,10 @@ struct SectionHeader: View {
     }
 }
 
-/// A selectable filter pill (W-4).
+/// A selectable filter pill (W-4). Looks compact, taps as 44 pt tall.
 struct FilterPill: View {
+    static let minHitHeight: CGFloat = TouchTarget.minimum
+
     let title: String
     let isSelected: Bool
     let action: () -> Void
@@ -73,6 +75,8 @@ struct FilterPill: View {
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .foregroundStyle(isSelected ? Theme.background : .primary)
                 .background(isSelected ? Color.primary : Theme.surface, in: Capsule())
+                .frame(minWidth: TouchTarget.minimum, minHeight: Self.minHitHeight)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
