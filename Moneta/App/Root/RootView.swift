@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The three tabs (N-1).
 enum AppTab: String, CaseIterable, Identifiable {
-    case wallet, budgets, analytics
+    case wallet, budgets, analytics, settings
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
     var symbol: String {
@@ -10,6 +10,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         case .wallet: "wallet.bifold"
         case .budgets: "chart.pie"
         case .analytics: "chart.bar"
+        case .settings: "gearshape"
         }
     }
 }
@@ -17,7 +18,6 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .wallet
-    @State private var showingSettings = false
     @State private var addingAccount = false
 
     var body: some View {
@@ -30,18 +30,19 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .task { await model.refresh() }
-        .sheet(isPresented: $showingSettings) { SettingsView() }
         .sheet(isPresented: $addingAccount) { AddAccountSheet().presentationDetents([.medium, .large]) }
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .wallet:
-            WalletView(onAddAccount: { addingAccount = true }, onOpenSettings: { showingSettings = true })
+            WalletView(onAddAccount: { addingAccount = true })
         case .budgets:
             BudgetsView()
         case .analytics:
             AnalyticsView()
+        case .settings:
+            SettingsView(showsDone: false)
         }
     }
 }

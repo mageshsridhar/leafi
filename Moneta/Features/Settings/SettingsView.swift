@@ -9,6 +9,8 @@ struct SettingsView: View {
     @State private var checking = false
     @State private var exporting = false
     @State private var restoring = false
+    /// False when shown as a tab rather than a sheet.
+    var showsDone = true
 
     var body: some View {
         @Bindable var settings = app.settings
@@ -52,7 +54,7 @@ struct SettingsView: View {
             }
             .tint(Theme.accent)
             .navigationTitle("Settings")
-            .toolbar { Button("Done") { dismiss() } }
+            .toolbar { if showsDone { Button("Done") { dismiss() } } }
             .task { await reloadKeys() }
             .sheet(isPresented: $exporting) { ExportBackupSheet() }
             .sheet(isPresented: $restoring) { RestoreBackupSheet() }

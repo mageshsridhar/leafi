@@ -16,7 +16,8 @@ struct Ledger {
                 authorizedDate: r.authorizedDate.flatMap(LocalDate.init), merchantName: r.merchantName,
                 category: CategoryID(rawValue: edit?.categoryOverride ?? r.categoryPrimary),
                 isPending: r.isPending, isExcludedFromBudgets: edit?.isExcluded ?? false, note: edit?.note,
-                logoURL: r.logoURL.flatMap(URL.init(string:)))
+                logoURL: r.logoURL.flatMap(URL.init(string:)),
+                time: TransactionDateLine.parse(r.authorizedDatetime ?? r.datetime))
         }
     }
 

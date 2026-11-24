@@ -55,7 +55,7 @@ struct CardFace: View {
         }
         .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.name), \(card.bankName), \(MoneyFormat.amount(spent)) spent in \(monthName)")
+        .accessibilityLabel({ let c = SpendText.cardCaption(spent, month: monthName); return "\(card.name), \(card.bankName), \(c.0) \(c.1)" }())
     }
 }
 

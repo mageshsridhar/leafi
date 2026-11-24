@@ -30,6 +30,12 @@ enum SampleSeeder {
                                       date: LocalDate(year: m.year, month: m.month, day: min(day, m.numberOfDays)).isoString,
                                       merchantName: merchant, categoryPrimary: category.rawValue)
             t.isPending = pending
+            // A plausible local time of day so rows show "Nov 22, 6:42 PM" like real banks that send times.
+            var cal = Calendar.current
+            cal.timeZone = .current
+            if let at = cal.date(from: DateComponents(year: m.year, month: m.month, day: min(day, m.numberOfDays), hour: 8 + (n * 5) % 13, minute: (n * 17) % 60)) {
+                t.datetime = ISO8601DateFormatter().string(from: at)
+            }
             context.insert(t)
             if let note { context.insert(TransactionEditRecord(transactionID: t.transactionID, note: note)) }
         }

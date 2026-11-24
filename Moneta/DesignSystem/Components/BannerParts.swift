@@ -40,9 +40,9 @@ enum TouchTarget {
     static let minimum: CGFloat = 44
 }
 
-/// A round translucent button on banners. Looks 32 pt, taps as 44 pt.
+/// A round button on banners. Looks 40 pt, taps as 44 pt.
 struct BannerButton: View {
-    static let visualSize: CGFloat = 32
+    static let visualSize: CGFloat = 40
     static let hitSize: CGFloat = TouchTarget.minimum
 
     let systemImage: String?
@@ -56,7 +56,7 @@ struct BannerButton: View {
             Group {
                 if let systemImage { Image(systemName: systemImage) } else { Text(text ?? "") }
             }
-            .font(.footnote.weight(.semibold))
+            .font(.body.weight(.semibold))
             .frame(width: Self.visualSize, height: Self.visualSize)
             .foregroundStyle(onLight ? Color.primary : .white)
             .background(onLight ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())

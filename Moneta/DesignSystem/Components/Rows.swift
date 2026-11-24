@@ -8,17 +8,23 @@ struct TransactionRow: View {
     var body: some View {
         HStack(spacing: 12) {
             MerchantLogo(name: transaction.merchantName, logoURL: transaction.logoURL,
-                         category: transaction.category, cardColorHex: card?.colorHex)
-            VStack(alignment: .leading, spacing: 2) {
+                         category: transaction.category, size: 42, cardColorHex: card?.colorHex)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(transaction.merchantName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(detail).font(.footnote).foregroundStyle(Theme.secondaryText).lineLimit(1)
+                Text(TransactionDateLine.text(date: transaction.date, time: transaction.time))
+                    .font(.caption).foregroundStyle(Theme.secondaryText.opacity(0.85)).monospacedDigit()
             }
             Spacer(minLength: 8)
-            Text(MoneyFormat.transaction(transaction.amount))
-                .font(.subheadline.weight(.medium)).monospacedDigit()
-                .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
+            HStack(spacing: 6) {
+                Text(MoneyFormat.transaction(transaction.amount))
+                    .font(.subheadline.weight(.medium)).monospacedDigit()
+                    .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
+                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondaryText.opacity(0.6))
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(.vertical, 13)
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

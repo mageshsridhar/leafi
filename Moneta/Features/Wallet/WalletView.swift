@@ -14,7 +14,6 @@ struct WalletView: View {
     @State private var pillsTop: CGFloat = .infinity
     @State private var pinnedPillsTop: CGFloat = 0
     var onAddAccount: () -> Void = {}
-    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         let _ = app.revision
@@ -98,12 +97,11 @@ struct WalletView: View {
         HStack {
             Text(AppInfo.displayName).font(font)
             Spacer()
-            HStack(spacing: -4) {   // 44 pt tap areas around 32 pt circles: 8 pt visible gaps
+            HStack(spacing: 4) {   // 44 pt tap areas around 40 pt circles: 8 pt visible gaps
                 BannerButton(systemImage: "magnifyingglass", label: "Search", onLight: true) { withAnimation(.smooth(duration: 0.45)) { isSearching = true } }
                 BannerButton(systemImage: "plus", label: "Add an account", onLight: true, action: onAddAccount)
-                BannerButton(systemImage: "gearshape", label: "Settings", onLight: true, action: onOpenSettings)
             }
-            .padding(.trailing, -6)
+            .padding(.trailing, -2)
         }
     }
 
