@@ -24,7 +24,8 @@ struct SyncedModelsTests {
     }
 
     @Test func plaidIDsAreUnique() throws {
-        let context = try MonetaStore.inMemory().mainContext
+        let container = try MonetaStore.inMemory()
+        let context = container.mainContext
         context.insert(TransactionRecord(transactionID: "t-1", accountID: "a", amount: 1, date: "2026-11-01", merchantName: "Old", categoryPrimary: "OTHER"))
         try context.save()
         context.insert(TransactionRecord(transactionID: "t-1", accountID: "a", amount: 2, date: "2026-11-01", merchantName: "New", categoryPrimary: "OTHER"))
@@ -38,11 +39,12 @@ struct SyncedModelsTests {
         let url = FileManager.default.temporaryDirectory.appending(path: "moneta-\(UUID().uuidString).store")
         defer { MonetaStore.deleteFiles(at: url) }
         do {
-            let context = try MonetaStore.container(at: url).mainContext
+            let container = try MonetaStore.container(at: url)
+            let context = container.mainContext
             context.insert(PlaidItemRecord(itemID: "item-1", institutionID: "ins_1", institutionName: "First Bank"))
             try context.save()
         }
-        let reopened = try MonetaStore.container(at: url).mainContext
-        #expect(try reopened.fetch(FetchDescriptor<PlaidItemRecord>()).count == 1)
+        let container = try MonetaStore.container(at: url)
+        #expect(try container.mainContext.fetch(FetchDescriptor<PlaidItemRecord>()).count == 1)
     }
 }
