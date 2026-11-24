@@ -17,6 +17,7 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .wallet
+    @State private var showingSettings = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -28,12 +29,13 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .task { await model.refresh() }
+        .sheet(isPresented: $showingSettings) { SettingsView() }
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .wallet:
-            WalletView()
+            WalletView(onOpenSettings: { showingSettings = true })
         case .budgets:
             BudgetsView()
         case .analytics:
