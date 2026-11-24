@@ -44,6 +44,8 @@ struct RecurringStream: Identifiable, Hashable, Sendable {
     var kindOverride: RecurringKind?
     var isHidden: Bool
     var isTracked: Bool
+    /// Merchant logo from the stream's newest transaction.
+    var logoURL: URL? = nil
 
     var monthlyAmount: Decimal { frequency.monthly(lastAmount) }
 

@@ -61,7 +61,7 @@ struct AnalyticsView: View {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(next) { s in
                         VStack(alignment: .leading, spacing: 4) {
-                            MerchantLogo(name: s.merchantName, logoURL: nil, category: s.category, size: 30, cardColorHex: cards.first { $0.id == s.accountID }?.colorHex)
+                            MerchantLogo(name: s.merchantName, logoURL: s.logoURL, category: s.category, size: 30, cardColorHex: cards.first { $0.id == s.accountID }?.colorHex)
                             Text(s.merchantName).font(.footnote.weight(.semibold)).lineLimit(1).padding(.top, 4)
                             Text("\(Upcoming.shortDay(s.predictedNextDate!, today: today)) · \(MoneyFormat.amount(s.lastAmount))")
                                 .font(.caption2).foregroundStyle(Theme.secondaryText).monospacedDigit()

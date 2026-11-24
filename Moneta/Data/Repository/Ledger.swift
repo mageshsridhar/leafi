@@ -60,7 +60,8 @@ struct Ledger {
                 lastAmount: r.lastAmount, previousAmount: r.previousAmount,
                 predictedNextDate: r.predictedNextDate.flatMap(LocalDate.init),
                 kindOverride: edit?.kindOverride.flatMap(RecurringKind.init(rawValue:)),
-                isHidden: edit?.isHidden ?? false, isTracked: edit?.isTracked ?? false)
+                isHidden: edit?.isHidden ?? false, isTracked: edit?.isTracked ?? false,
+                logoURL: r.logoURL.flatMap(URL.init(string:)))
         }
     }
 
