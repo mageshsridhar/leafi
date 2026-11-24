@@ -22,6 +22,9 @@ final class AppModel {
     /// S-8: a short, non-blocking message when something went wrong.
     var syncMessage: String?
 
+    /// True when the real store couldn't open and the app is running on memory (S-6).
+    var isUsingFallbackStore: Bool { inMemory }
+
     var context: ModelContext { container.mainContext }
     var ledger: Ledger { Ledger(context: context) }
 

@@ -1,8 +1,11 @@
 import SwiftUI
 
+import UIKit
+
 @main
 struct MonetaApp: App {
     @State private var model = MonetaApp.makeModel()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -17,7 +20,23 @@ struct MonetaApp: App {
             }
             .environment(model)
             .preferredColorScheme(model.settings.theme.colorScheme)
+            .onChange(of: model.settings.backgroundRefresh) { _, on in BackgroundRefresh.reschedule(enabled: on) }
         }
+        .onChange(of: phase) { _, new in
+            if new == .background { BackgroundRefresh.reschedule(enabled: model.settings.backgroundRefresh) }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.taskID)) {
+            await runBackgroundRefresh()
+        }
+    }
+
+    /// S-6, S-7: skip while locked; a cancelled task leaves the store unchanged (sync applies all-or-nothing).
+    @MainActor private func runBackgroundRefresh() async {
+        BackgroundRefresh.reschedule(enabled: model.settings.backgroundRefresh)
+        guard BackgroundRefresh.shouldRun(enabled: model.settings.backgroundRefresh,
+                                          protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable,
+                                          usingFallbackStore: model.isUsingFallbackStore) else { return }
+        await model.refresh()
     }
 
     @MainActor private static func makeModel() -> AppModel {
