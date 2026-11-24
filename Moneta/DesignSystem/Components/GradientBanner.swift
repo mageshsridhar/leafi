@@ -23,9 +23,10 @@ enum BannerMesh {
 enum BannerPalette {
     static func hexes(for health: BudgetHealth) -> [String] {
         switch health {
-        case .onTrack: ["#0A8F6A", "#23C48E", "#D6FF7A", "#00A37A", "#2BD39A", "#9BEA7A", "#0B6E55", "#00A37A", "#23C48E"]
-        case .spendingFast: ["#E8590C", "#FF9F3D", "#FFE58A", "#F0821F", "#FFB547", "#FFD27A", "#C94F0A", "#E8590C", "#FF9F3D"]
-        case .over: ["#A3123B", "#E8364F", "#FFB08A", "#D61F45", "#FF5A5F", "#FF8A7A", "#8F0F33", "#B3123B", "#E8364F"]
+        // Every color keeps white text at 3:1 or better (V-11); BannerContrastTests enforces it.
+        case .onTrack: ["#0A7A5A", "#11916A", "#4C8F1F", "#00805F", "#13936B", "#3F8F2A", "#075C46", "#00805F", "#11916A"]
+        case .spendingFast: ["#C2410C", "#D2580C", "#B8670A", "#D04A0A", "#D9630E", "#B9690A", "#A8380A", "#C2410C", "#D2580C"]
+        case .over: ["#A3123B", "#C8243F", "#CC4A3A", "#B81D3C", "#D23A45", "#C2503D", "#8F0F33", "#A3123B", "#C8243F"]
         }
     }
 
