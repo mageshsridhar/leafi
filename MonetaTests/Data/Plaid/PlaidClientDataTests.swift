@@ -12,7 +12,7 @@ struct PlaidClientDataTests {
         transport.reply(to: "/transactions/sync", json: """
         {"accounts":[{"account_id":"acc","name":"Plaid Checking","official_name":null,"mask":"0000","type":"depository","subtype":"checking"}],
          "added":[{"transaction_id":"t1","account_id":"acc","amount":64.21,"date":"2026-11-23","authorized_date":"2026-11-22",
-                   "merchant_name":"Trader Joe's","name":"TRADER JOE'S #123","pending":true,"pending_transaction_id":null,
+                   "merchant_name":"Trader Joe's","name":"TRADER JOE'S #123","pending":true,"datetime":"2026-11-23T23:42:00Z","authorized_datetime":null,"pending_transaction_id":null,
                    "logo_url":"https://plaid-merchant-logos.plaid.com/tj.png",
                    "personal_finance_category":{"primary":"FOOD_AND_DRINK","detailed":"FOOD_AND_DRINK_GROCERIES"},
                    "location":{"city":"Brooklyn","region":"NY"}},
@@ -26,6 +26,7 @@ struct PlaidClientDataTests {
         let t = try #require(page.added.first)
         #expect(t.amount == dec("64.21") && t.merchantName == "Trader Joe's" && t.pending)
         #expect(t.personalFinanceCategory?.detailed == "FOOD_AND_DRINK_GROCERIES" && t.location?.city == "Brooklyn")
+        #expect(t.datetime == "2026-11-23T23:42:00Z" && t.authorizedDatetime == nil)
         #expect(page.added[1].displayName == "REFUND" && page.added[1].amount == dec("-12.5"))
 
         let body = try transport.body(of: "/transactions/sync")

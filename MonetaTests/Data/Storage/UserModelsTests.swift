@@ -58,4 +58,8 @@ struct SchemaFreezeTests {
     @Test func schemaV1IsFrozen() {
         #expect(SchemaFingerprint.of(SchemaV1.self) == SchemaFingerprint.v1)
     }
+
+    @Test func schemaV2IsFrozen() {
+        #expect(SchemaFingerprint.of(SchemaV2.self) == SchemaFingerprint.v2)
+    }
 }
