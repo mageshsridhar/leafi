@@ -28,7 +28,6 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ### Open items (must be closed before the related work starts)
 | # | Item | Blocks |
 |---|------|--------|
-| O-2 | How Hosted Link hands control back (redirect vs polling `/link/token/get`) — settled by the linking spike | §2 |
 | O-3 | App icon (name decided: **Moneta**) | Final build |
 
 ---
@@ -43,7 +42,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ## 2. Plaid connection
 - **PL-1** Plaid `client_id` and `secret` are entered once in Settings and stored only in the Keychain. They never appear in logs, exports, or the UI after saving; the UI shows "Saved in Keychain".
 - **PL-2** The mode is switchable between **Sandbox** and **Live (Trial plan)**. Each mode keeps its own data; switching never mixes transactions.
-- **PL-3** Adding an account opens Plaid **Hosted Link** in an `ASWebAuthenticationSession` sheet. No universal links are used.
+- **PL-3** Adding an account opens Plaid **Hosted Link** in browser mode (`is_mobile_app = false`, no `redirect_uri`) in an `ASWebAuthenticationSession` sheet. Plaid sends the user back via `completion_redirect_uri = moneta://link-complete`. On that callback the app reads the `public_token` from `/link/token/get`. No universal links are used (see `docs/spikes/hosted-link.md`).
 - **PL-4** Banks that log in on their own website (OAuth) complete successfully in Sandbox, tested with Plaid's Sandbox OAuth institution.
 - **PL-5** After linking, the temporary token is exchanged for an access token. The access token is stored only in the Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
 - **PL-6** The Add-account sheet shows **"N of 10 used"** connections. At 10 the Continue button is disabled and the sheet explains why.
