@@ -5,6 +5,7 @@ struct CardDetailView: View {
     @Environment(AppModel.self) private var app
     let cardID: String
     @State private var showingColor = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let _ = app.revision
@@ -35,7 +36,7 @@ struct CardDetailView: View {
                 Button { showingColor = true } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Card options")
             }
             .sheet(isPresented: $showingColor) {
-                CardColorSheet(card: card, bankColor: bankItem(card)?.primaryColorHex).presentationDetents([.medium, .large])
+                CardColorSheet(card: card, bankColor: bankItem(card)?.primaryColorHex, onRemoved: { dismiss() }).presentationDetents([.medium, .large])
             }
         } else {
             ContentUnavailableView("Card not found", systemImage: "creditcard")

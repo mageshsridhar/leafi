@@ -7,6 +7,8 @@ struct CardColorSheet: View {
     let card: Card
     let bankColor: String?
     @State private var nickname = ""
+    @State private var confirmingRemove = false
+    var onRemoved: () -> Void = {}
 
     var body: some View {
         let _ = app.revision
@@ -44,6 +46,9 @@ struct CardColorSheet: View {
                 } footer: {
                     Text("When off, this card's spending still shows in Wallet but isn't counted in budgets.")
                 }
+                Section {
+                    Button("Remove card", role: .destructive) { confirmingRemove = true }
+                }
             }
             .navigationTitle("Card").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -53,7 +58,25 @@ struct CardColorSheet: View {
                 }
             }
             .onAppear { nickname = current.name }
+            .confirmationDialog("Remove \(current.name)?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+                Button("Remove card", role: .destructive) { Task { await remove() } }
+            } message: { Text(removeMessage) }
         }
+    }
+
+    /// PL-8 warning, including other cards from the same bank login.
+    private var removeMessage: String {
+        let others = (try? BankRemoval.cardNames(sharingItemWith: card.id, in: app.context)) ?? []
+        let also = others.isEmpty ? "" : " \(others.joined(separator: ", ")) from the same bank will be removed too."
+        return "Its transactions leave Moneta.\(also) Plaid doesn't give the connection slot back."
+    }
+
+    private func remove() async {
+        guard let plaid = await app.plaidClient() else { return }
+        try? await BankRemoval(context: app.context, plaid: plaid, secrets: app.secrets).remove(itemID: card.itemID)
+        app.didEdit()
+        dismiss()
+        onRemoved()
     }
 
     private func setColor(_ hex: String) {
