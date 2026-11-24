@@ -29,6 +29,9 @@ struct CardDetailView: View {
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if card.needsAttention {
+                    Button("Reconnect") { Task { await reconnect(card) } }.tint(.orange)
+                }
                 Button { showingColor = true } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Card options")
             }
             .sheet(isPresented: $showingColor) {
@@ -37,6 +40,14 @@ struct CardDetailView: View {
         } else {
             ContentUnavailableView("Card not found", systemImage: "creditcard")
         }
+    }
+
+    /// PL-7: re-login through update mode, then sync.
+    private func reconnect(_ card: Card) async {
+        guard let plaid = await app.plaidClient() else { return }
+        let service = LinkService(context: app.context, plaid: plaid, secrets: app.secrets, settings: app.settings, web: WebAuthenticator())
+        try? await service.reconnect(itemID: card.itemID)
+        await app.refresh()
     }
 
     private func bankItem(_ card: Card) -> PlaidItemRecord? {

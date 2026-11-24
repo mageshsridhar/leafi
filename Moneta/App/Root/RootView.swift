@@ -18,6 +18,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .wallet
     @State private var showingSettings = false
+    @State private var addingAccount = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -30,12 +31,13 @@ struct RootView: View {
         .tint(Theme.accent)
         .task { await model.refresh() }
         .sheet(isPresented: $showingSettings) { SettingsView() }
+        .sheet(isPresented: $addingAccount) { AddAccountSheet().presentationDetents([.medium, .large]) }
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .wallet:
-            WalletView(onOpenSettings: { showingSettings = true })
+            WalletView(onAddAccount: { addingAccount = true }, onOpenSettings: { showingSettings = true })
         case .budgets:
             BudgetsView()
         case .analytics:

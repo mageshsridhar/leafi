@@ -11,7 +11,7 @@ enum AppTheme: String, CaseIterable, Sendable {
 @MainActor @Observable
 final class AppSettings {
     /// Plaid's Trial plan allows 10 connections for the lifetime of the account (PL-6).
-    static let connectionLimit = 10
+    nonisolated static let connectionLimit = 10
 
     @ObservationIgnored private let defaults: UserDefaults
 

@@ -143,7 +143,9 @@ struct WalletView: View {
                 .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
             Button("Add an account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 60)
+        .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 20)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.tileRadius))
+        .padding(.top, 24)
     }
 }
 

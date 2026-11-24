@@ -76,8 +76,10 @@ struct KeysSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    // One-time-code content types stop iOS offering to save these in the Passwords app (iCloud).
                     TextField("client_id", text: $clientID).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("secret", text: $secret)
+                        .textContentType(.oneTimeCode)
+                    SecureField("secret", text: $secret).textContentType(.oneTimeCode).privacySensitive()
                 } footer: {
                     Text("From dashboard.plaid.com → Developers → Keys. Use the \(environment == .sandbox ? "Sandbox" : "Production") secret. Saved only in this phone's Keychain.")
                 }
