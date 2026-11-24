@@ -3,12 +3,12 @@ import UIKit
 
 /// Shared colors (V-1, V-3). Every screen uses these instead of literal colors (E-7).
 enum Theme {
-    /// Light mode is darker than the first mockups (#FF5B2E) so orange text and white-on-orange
-    /// buttons pass 4.5:1. AccentContrastTests enforces it.
-    static let accentLightHex = "#C2410C"
-    static let accentDarkHex = "#FF6A3D"
+    /// Blue accent. Light and dark values keep text and white-on-accent buttons at 4.5:1
+    /// (AccentContrastTests enforces it).
+    static let accentLightHex = "#2563EB"
+    static let accentDarkHex = "#60A5FA"
     static let backgroundLightHex = "#F2F2F7"
-    static let accent = dynamic(light: 0xC2410C, dark: 0xFF6A3D)
+    static let accent = dynamic(light: 0x2563EB, dark: 0x60A5FA)
     static let background = dynamic(light: 0xF2F2F7, dark: 0x000000)
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x1C1C1E)
     static let track = dynamic(light: 0xEEEEF2, dark: 0x2C2C2E)

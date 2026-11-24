@@ -18,7 +18,7 @@ struct TransactionRow: View {
                 .font(.subheadline.weight(.medium)).monospacedDigit()
                 .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 13)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -43,7 +43,7 @@ struct RowGroup<Content: View>: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 }

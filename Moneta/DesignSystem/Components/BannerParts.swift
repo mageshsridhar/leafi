@@ -23,11 +23,13 @@ extension MonthKey {
 /// The translucent pill used on banners ("● $445 left in budgets · on track").
 struct GlassPill: View {
     let text: String
+    /// Tighter padding when it shares a line with other text.
+    var compact = false
     var body: some View {
         Text(text)
             .font(.footnote.weight(.medium))
             .foregroundStyle(.white)
-            .padding(.horizontal, 12).padding(.vertical, 6)
+            .padding(.horizontal, compact ? 9 : 12).padding(.vertical, compact ? 4 : 6)
             .background(.white.opacity(0.2), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 1))
     }

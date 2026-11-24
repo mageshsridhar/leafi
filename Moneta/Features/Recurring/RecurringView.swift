@@ -140,9 +140,9 @@ struct StreamRow: View {
                 let parts = Upcoming.dayParts(date)
                 VStack(spacing: 0) {
                     Text(parts.0).font(.caption2.weight(.semibold)).foregroundStyle(highlight ? Theme.accent : Theme.secondaryText)
-                    Text(parts.1).font(.title3.weight(.bold))
+                    Text(parts.1).font(.subheadline.weight(.bold))
                 }
-                .frame(width: 36)
+                .frame(width: 32)
             }
             MerchantLogo(name: stream.merchantName, logoURL: stream.logoURL, category: stream.category, cardColorHex: card?.colorHex)
             VStack(alignment: .leading, spacing: 2) {
@@ -158,7 +158,7 @@ struct StreamRow: View {
                 .font(.subheadline.weight(.medium)).monospacedDigit()
                 .foregroundStyle(stream.direction == .inflow ? Theme.positive : .primary)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 }

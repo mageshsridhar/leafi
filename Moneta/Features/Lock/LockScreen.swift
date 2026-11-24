@@ -36,14 +36,14 @@ struct LockGate<Content: View>: View {
             }
         }
         .onAppear {
-            if lock == nil { lock = AppLock(required: app.settings.requireFaceID) }
+            if lock == nil { lock = AppLock(required: LockPolicy.isActive(requireFaceID: app.settings.requireFaceID)) }
         }
         .onChange(of: phase) { _, new in
             guard let lock else { return }
             switch new {
             case .background: lock.didEnterBackground()
             case .active:
-                if lock.willEnterForeground(required: app.settings.requireFaceID) { Task { await lock.unlock() } }
+                if lock.willEnterForeground(required: LockPolicy.isActive(requireFaceID: app.settings.requireFaceID)) { Task { await lock.unlock() } }
             default: break
             }
         }
