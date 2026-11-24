@@ -124,11 +124,16 @@ struct TransactionDetailView: View {
                 .onChange(of: note) { _, new in if new.count > Ledger.noteLimit { note = String(new.prefix(Ledger.noteLimit)) } }
                 .onSubmit { saveNote(t) }
                 .onChange(of: noteFocused) { _, focused in if !focused { saveNote(t) } }
+                // Leaving with Back while typing doesn't end editing first, so save on the way out too.
+                .onDisappear { saveNote(t) }
         }
         .padding(.vertical, 10)
     }
 
-    private func saveNote(_ t: CardTransaction) { edit { try app.ledger.setNote(note, forTransaction: t.id) } }
+    private func saveNote(_ t: CardTransaction) {
+        guard note != (t.note ?? "") else { return }
+        edit { try app.ledger.setNote(note, forTransaction: t.id) }
+    }
 
     private func row<Trailing: View>(_ title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack { Text(title).foregroundStyle(.primary); Spacer(); trailing() }.padding(.vertical, 11)

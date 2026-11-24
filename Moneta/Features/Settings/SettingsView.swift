@@ -7,8 +7,8 @@ struct SettingsView: View {
     @State private var hasKeys = false
     @State private var editingKeys = false
     @State private var checking = false
-    var onExport: () -> Void = {}
-    var onRestore: () -> Void = {}
+    @State private var exporting = false
+    @State private var restoring = false
 
     var body: some View {
         @Bindable var settings = app.settings
@@ -41,8 +41,8 @@ struct SettingsView: View {
                     Text("Sandbox uses Plaid's test banks. Live uses your real accounts. Each mode keeps its own data.")
                 }
                 Section("Data") {
-                    Button("Export encrypted backup", action: onExport)
-                    Button("Restore from backup", action: onRestore)
+                    Button("Export encrypted backup") { exporting = true }
+                    Button("Restore from backup") { restoring = true }
                 }
                 Section("Appearance") {
                     Picker("Theme", selection: $settings.theme) {
@@ -54,6 +54,8 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .toolbar { Button("Done") { dismiss() } }
             .task { await reloadKeys() }
+            .sheet(isPresented: $exporting) { ExportBackupSheet() }
+            .sheet(isPresented: $restoring) { RestoreBackupSheet() }
             .sheet(isPresented: $editingKeys, onDismiss: { Task { await reloadKeys() } }) {
                 KeysSheet(environment: app.settings.environment).presentationDetents([.medium])
             }
