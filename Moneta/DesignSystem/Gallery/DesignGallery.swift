@@ -9,6 +9,18 @@ struct DesignGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Text("Banner").font(.title2.bold())
+                ForEach([BudgetHealth.onTrack, .spendingFast, .over], id: \.self) { health in
+                    ZStack(alignment: .bottomLeading) {
+                        GradientBanner(health: health)
+                        VStack(alignment: .leading) {
+                            Text(health.rawValue).font(.caption.weight(.semibold))
+                            RollingAmount(value: health == .over ? -64 : health == .spendingFast ? 182 : 445)
+                        }
+                        .foregroundStyle(.white).padding()
+                    }
+                    .frame(height: 140).clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius))
+                }
                 Text("Cards").font(.title2.bold())
                 ForEach(SampleData.cards) { card in
                     CardFace(card: card, bankLogo: nil, spent: SampleData.spent[card.id] ?? 0, monthName: "Nov")
