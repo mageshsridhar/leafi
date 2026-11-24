@@ -6,6 +6,7 @@ struct CardFace: View {
     let bankLogo: Data?
     let spent: Decimal
     let monthName: String
+    var showsSpending = true
 
     static let height: CGFloat = 200
 
@@ -20,9 +21,11 @@ struct CardFace: View {
                     Text(card.bankName).font(.caption2).opacity(0.65)
                 }
                 Spacer()
+                if showsSpending {
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(MoneyFormat.amount(spent)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     Text("spent in \(monthName)").font(.caption2).opacity(0.65)
+                }
                 }
             }
             Spacer()

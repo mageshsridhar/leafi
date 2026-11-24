@@ -154,3 +154,23 @@ struct Skeleton: ViewModifier {
 extension View {
     func skeleton(_ isActive: Bool) -> some View { modifier(Skeleton(isActive: isActive)) }
 }
+
+/// A bar split into colored parts by weight, e.g. spending by category.
+struct SegmentedBar: View {
+    struct Segment: Identifiable { let id = UUID(); let color: Color; let weight: Double }
+    let segments: [Segment]
+    var height: CGFloat = 10
+
+    var body: some View {
+        GeometryReader { geo in
+            let total = max(segments.reduce(0) { $0 + $1.weight }, .leastNonzeroMagnitude)
+            let gaps = CGFloat(max(segments.count - 1, 0)) * 2
+            HStack(spacing: 2) {
+                ForEach(segments) { s in s.color.frame(width: (geo.size.width - gaps) * s.weight / total) }
+            }
+        }
+        .frame(height: height)
+        .clipShape(Capsule())
+        .accessibilityHidden(true)
+    }
+}
