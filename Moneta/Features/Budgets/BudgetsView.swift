@@ -42,7 +42,7 @@ struct BudgetsView: View {
             }
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: CategoryID.self) { category in Text(category.displayName) /* Budget detail: next PR */ }
+            .navigationDestination(for: CategoryID.self) { category in BudgetDetailView(category: category, month: month) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
             .sheet(isPresented: $addingBudget) {
                 NewBudgetSheet(existing: Set(plans.map(\.category)), month: today.monthKey).presentationDetents([.medium])
