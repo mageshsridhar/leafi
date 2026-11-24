@@ -1,0 +1,88 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// Owns the app's dependencies and shared state (E-9). Screens read through `ledger`
+/// and re-read when `revision` changes.
+@MainActor @Observable
+final class AppModel {
+    let settings: AppSettings
+    let secrets: SecretStore
+    @ObservationIgnored private let storeBase: URL
+    @ObservationIgnored private let plaidOverride: PlaidDataSource?
+    @ObservationIgnored private let inMemory: Bool
+
+    private(set) var container: ModelContainer
+    /// Bumped after every sync or edit so screens refresh.
+    private(set) var revision = 0
+    /// E-15: true until the first load finishes; screens show skeletons meanwhile.
+    private(set) var isFirstLoad = true
+    private(set) var isSyncing = false
+    private(set) var lastSynced: Date?
+    /// S-8: a short, non-blocking message when something went wrong.
+    var syncMessage: String?
+
+    var context: ModelContext { container.mainContext }
+    var ledger: Ledger { Ledger(context: context) }
+
+    init(settings: AppSettings, secrets: SecretStore, storeBase: URL = StoreLocation.defaultBase,
+         plaidOverride: PlaidDataSource? = nil, inMemory: Bool = false) throws {
+        self.settings = settings
+        self.secrets = secrets
+        self.storeBase = storeBase
+        self.plaidOverride = plaidOverride
+        self.inMemory = inMemory
+        container = inMemory ? try MonetaStore.inMemory() : try StoreLocation.openContainer(for: settings.environment, in: storeBase)
+    }
+
+    /// PL-2: each mode has its own data.
+    func switchEnvironment(to environment: PlaidEnvironment) throws {
+        settings.environment = environment
+        container = inMemory ? try MonetaStore.inMemory() : try StoreLocation.openContainer(for: environment, in: storeBase)
+        revision += 1
+    }
+
+    func didEdit() { revision += 1 }
+
+    // MARK: Plaid
+
+    func saveKeys(_ credentials: PlaidCredentials) async throws {
+        try await secrets.save(credentials.clientID, for: .plaidClientID(settings.environment))
+        try await secrets.save(credentials.secret, for: .plaidSecret(settings.environment))
+    }
+
+    func hasKeys() async -> Bool { await plaidClient() != nil }
+
+    func plaidClient() async -> PlaidClient? {
+        let env = settings.environment
+        guard let id = try? await secrets.read(.plaidClientID(env)), let secret = try? await secrets.read(.plaidSecret(env)) else { return nil }
+        return PlaidClient(environment: env, credentials: PlaidCredentials(clientID: id, secret: secret))
+    }
+
+    private func dataSource() async -> PlaidDataSource? {
+        if let plaidOverride { return plaidOverride }
+        return await plaidClient()
+    }
+
+    // MARK: Sync (S-1)
+
+    func refresh(forceRecurring: Bool = false) async {
+        guard !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false; isFirstLoad = false; revision += 1 }
+        guard let plaid = await dataSource() else { return }
+        let engine = SyncEngine(context: context, plaid: plaid, secrets: secrets)
+        let transactions = await engine.syncTransactions()
+        let recurring = await engine.syncRecurring(force: forceRecurring)
+        let failures = transactions.failures + recurring.failures
+        syncMessage = failures.isEmpty ? nil : "Couldn't update \(failures.count == 1 ? "a bank" : "\(failures.count) banks"). Showing saved data."
+        lastSynced = .now
+    }
+
+    /// S-5.
+    func checkBanksNow() async {
+        guard let plaid = await dataSource() else { return }
+        await SyncEngine(context: context, plaid: plaid, secrets: secrets).refreshFromBanks()
+        await refresh()
+    }
+}
