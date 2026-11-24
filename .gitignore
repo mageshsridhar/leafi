@@ -1,0 +1,9 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcresult
+# Local secrets (Plaid keys are entered in the app and stored in the Keychain; never commit them)
+*.env
+Secrets.xcconfig
