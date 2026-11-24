@@ -1,0 +1,554 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .cap { font-family: 'Geist', sans-serif; font-size: 12px; color: var(--muted-foreground, #888); margin: 0 0 6px 6px; }
+  .phone { height: 740px; border-radius: 42px; overflow: hidden; position: relative; display: flex; flex-direction: column;
+           font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; -webkit-font-smoothing: antialiased; background: var(--bg); color: var(--fg); }
+  .light { --bg: #f2f2f7; --card: #fff; --fg: #111; --mut: #8a8a8e; --line: #ececf0; --track: #eeeef2; --acc: #ff5b2e; --pos: #2fae57; --neg: #e5484d; --chip: #e4e4ea; --tabbg: rgba(255,255,255,.92); }
+  .dark  { --bg: #000; --card: #1c1c1e; --fg: #fff; --mut: #8d8d93; --line: #2c2c2e; --track: #2c2c2e; --acc: #ff6a3d; --pos: #30d158; --neg: #ff6b5b; --chip: #2c2c2e; --tabbg: rgba(18,18,20,.94); }
+  .status { display: flex; justify-content: space-between; padding: 14px 28px 0; font-size: 13px; font-weight: 600; }
+  .scroll { flex: 1; overflow: hidden; position: relative; padding: 0 16px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: 'Geist Mono', monospace; }
+  .mut { color: var(--mut); }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .acc { color: var(--acc); }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .title { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; }
+  .h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .tabs { display: flex; justify-content: space-around; padding: 8px 6px 24px; font-size: 10px; font-weight: 500; background: var(--tabbg); border-top: .5px solid var(--line); color: var(--mut); }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 90px; }
+  .tab.on { color: var(--fg); }
+  .tab.on svg { color: var(--acc); }
+  svg { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .t { background: var(--card); border-radius: 22px; padding: 14px; position: relative; overflow: hidden; }
+  .t.w { grid-column: span 2; }
+  .lbl { font-size: 12px; font-weight: 500; color: var(--mut); display: flex; align-items: center; gap: 6px; }
+  .lbl i { width: 8px; height: 8px; border-radius: 50%; }
+  .group { background: var(--card); border-radius: 16px; padding: 0 14px; }
+  .li { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+  .li + .li { border-top: .5px solid var(--line); }
+  .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #fff; flex: none; }
+  .bar { position: relative; height: 8px; border-radius: 4px; background: var(--track); }
+  .bar > .f { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+  .bar > .tk { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--fg); }
+  .chip { font-size: 10.5px; font-weight: 500; padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, var(--pos) 15%, transparent); color: var(--pos); white-space: nowrap; }
+  .chip.n { background: color-mix(in srgb, var(--neg) 15%, transparent); color: var(--neg); }
+  .seg { display: flex; background: var(--chip); border-radius: 10px; padding: 2px; font-size: 13px; font-weight: 500; }
+  .seg span { flex: 1; text-align: center; padding: 6px 0; border-radius: 8px; color: var(--mut); }
+  .seg span.on { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .pills { display: flex; gap: 6px; overflow: hidden; }
+  .pill { flex: none; font-size: 12.5px; font-weight: 500; padding: 6px 11px; border-radius: 99px; background: var(--card); color: var(--fg); }
+  .pill.on { background: var(--fg); color: var(--bg); }
+  .back { font-size: 16px; color: var(--acc); margin-top: 10px; }
+  .sh { font-size: 12px; font-weight: 600; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; margin: 18px 4px 7px; }
+  .tog { width: 44px; height: 26px; border-radius: 13px; background: var(--pos); position: relative; flex: none; }
+  .tog::after { content: ''; position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .tog.off { background: var(--chip); } .tog.off::after { right: auto; left: 2px; }
+  /* wallet */
+  .stack { position: relative; }
+  .card { position: absolute; left: 0; right: 0; height: 200px; border-radius: 18px; padding: 16px 18px; box-sizing: border-box; color: #fff;
+          box-shadow: 0 -1px 0 rgba(255,255,255,.14) inset, 0 -6px 20px rgba(0,0,0,.28); overflow: hidden; }
+  .card .sheen { display: none; }
+  /* timeline */
+  .tl { position: relative; padding-left: 22px; }
+  .tl::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 0; width: 2px; background: var(--line); }
+  .node { position: absolute; left: -21px; top: 20px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--mut); box-sizing: border-box; }
+  .node.soon { border-color: var(--acc); background: var(--acc); }
+  .ev { position: relative; background: var(--card); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .btn { background: var(--fg); color: var(--bg); border-radius: 14px; padding: 15px; text-align: center; font-size: 15.5px; font-weight: 600; }
+  .grain { position: absolute; inset: 0; opacity: .12; mix-blend-mode: overlay; background-image: radial-gradient(#000 1px, transparent 1px); background-size: 3px 3px; }
+  .onB { color: #fff; }
+  .gl { display: inline-flex; gap: 6px; align-items: center; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); padding: 6px 12px; border-radius: 99px; font-size: 12.5px; font-weight: 500; color: #fff; }
+  .gbtn { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.22); color: #fff; display: grid; place-items: center; font-size: 15px; font-weight: 600; }
+  .sheet { background: var(--bg); border-radius: 28px 28px 0 0; margin: 0 -16px; padding: 18px 16px 0; min-height: 700px; }
+  .states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-family: 'Geist', sans-serif; }
+  .st { border-radius: 18px; padding: 14px; color: #fff; position: relative; overflow: hidden; height: 110px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+  @media (max-width: 520px) { .states { grid-template-columns: 1fr; } }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const PAIR = [['whiteWallet','light'],['whiteWallet','dark'],['card','dark'],['cardmenu','light'],['txn2','light'],['bBudgets','dark'],['budget2','dark'],['bAnalytics','light'],['recurring2','light'],['link2','light'],['settings2','light'],['listBadge','light']];
+const C = { Groceries: '#3fa34d', Dining: '#ef7b45', Transport: '#3a7be2', Shopping: '#9b5de5', Entertainment: '#e8b730', Utilities: '#2fb3c0', Income: '#2fae57' };
+const status = () => `<div class="status"><span>9:41</span><span>●●● ▮</span></div>`;
+const IC = {
+  Wallet: '<rect x="3" y="5" width="14" height="11" rx="2.5"/><path d="M3 8.5h14"/>',
+  Budgets: '<circle cx="10" cy="10" r="6.5"/><path d="M10 3.5V10h6.5"/>',
+  Analytics: '<path d="M4 16v-5M8 16V5M12 16V9M16 16v-3"/>',
+};
+const tabs = on => `<div class="tabs">${Object.keys(IC).map(t=>`<div class="tab ${t===on?'on':''}"><svg width="22" height="22" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${IC[t]}</svg>${t}</div>`).join('')}</div>`;
+const phone = (th, body, tab) => `<div class="phone ${th}">${status()}<div class="scroll">${body}</div>${tab?tabs(tab):''}</div>`;
+const fmt = (n,c=false)=>'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:c?2:0,maximumFractionDigits:c?2:0});
+const li = (logo, col, n, sub, amt, amtCls='') => `<div class="li"><div class="logo" style="background:${col};${col==='#f2c400'?'color:#111':''}">${logo}</div><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">${n}</div><div class="mut" style="font-size:12.5px">${sub}</div></div><div class="num ${amtCls}" style="font-size:15px;font-weight:500">${amt}</div></div>`;
+const budgets = [
+  { n: 'Groceries', spent: 412, b: 500, roll: 38 },
+  { n: 'Dining', spent: 268, b: 250, roll: 0 },
+  { n: 'Utilities', spent: 210, b: 220, roll: 0 },
+  { n: 'Shopping', spent: 140, b: 300, roll: 60 },
+  { n: 'Transport', spent: 96, b: 180, roll: -12 },
+  { n: 'Entertainment', spent: 45, b: 80, roll: 0 },
+];
+const pace = 23/30;
+const cards = [
+  { n: 'Everyday Debit', bank: 'First Bank', ini: 'FB', spent: 1284.10, l: '4821', bg: '#2557e6' },
+  { n: 'Travel Card', bank: 'Summit', ini: 'S', spent: 612.40, l: '0042', bg: '#ff4d5e' },
+  { n: 'Rewards Card', bank: 'Northline', ini: 'N', spent: 842.75, l: '7734', bg: '#1d1d20' },
+  { n: 'Cash Back Card', bank: 'Harbor', ini: 'H', spent: 214.30, l: '5590', bg: '#ffffff' },
+];
+const isLight = h => { const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)); return .2126*r+.7152*g+.0722*b > .45; };
+const cardEl = (c, top) => { const L = isLight(c.bg); const fg = L ? '#111' : '#fff';
+  return `<div class="card" style="top:${top}px;background:${c.bg};color:${fg};${L?'box-shadow:0 0 0 .5px rgba(0,0,0,.14) inset, 0 -6px 20px rgba(0,0,0,.18);':''}">
+    <div class="row" style="position:relative;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center"><span style="width:26px;height:26px;border-radius:7px;background:${L?'#111':'rgba(255,255,255,.92)'};color:${L?'#fff':'#111'};display:grid;place-items:center;font-size:10px;font-weight:700">${c.ini}</span><div><div style="font-size:14px;font-weight:600">${c.n}</div><div style="font-size:11px;opacity:.6">${c.bank}</div></div></div><div style="text-align:right"><div class="num" style="font-size:14px;font-weight:600">${fmt(c.spent,true)}</div><div style="font-size:11px;opacity:.6">spent in Nov</div></div></div>
+    <div style="position:absolute;left:18px;right:18px;bottom:16px" class="row"><span class="mono" style="font-size:13px;opacity:.75">•••• ${c.l}</span><span style="width:34px;height:24px;border-radius:5px;background:linear-gradient(135deg,#f3d27a,#b8913a);opacity:.9"></span></div></div>`; };
+
+/* ---------- screens ---------- */
+const S = {};
+S.home = th => {
+  const wk = [42, 18, 96, 30, 64, 120, 71], mx = Math.max(...wk);
+  const ring = (p, col) => { const r = 22, c = 2*Math.PI*r; return `<svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="28" cy="28" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${p*c} ${c}" transform="rotate(-90 28 28)"/></svg>`; };
+  const subs = [['N','#e50914'],['S','#1db954'],['Y','#ff0033'],['i','#0a84ff'],['G','#ff9f0a']];
+  return phone(th, `
+    <div class="mut" style="font-size:13px;margin-top:14px">Sunday, November 23</div>
+    <div class="row"><div class="title">Today</div><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:12px;font-weight:600">MS</div></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="t w">
+        <div class="lbl"><i style="background:var(--acc)"></i>Left to spend</div>
+        <div class="row" style="align-items:flex-end;margin-top:4px"><div class="num" style="font-size:46px;font-weight:700;letter-spacing:-0.045em;line-height:1">$445</div><div class="mut" style="font-size:12.5px;text-align:right">of $1,616<br>~$64/day · 7 days</div></div>
+        <div class="bar" style="height:10px;margin-top:14px"><div class="f" style="width:72%;background:linear-gradient(90deg,#ffb36b,var(--acc))"></div><div class="tk" style="left:76.6%"></div></div>
+        <div class="row mut" style="font-size:11px;margin-top:6px"><span>$1,171 spent</span><span>▲ where you should be today</span></div>
+      </div>
+      <div class="t"><div class="lbl"><i style="background:#1db954"></i>Next bill</div>
+        <div style="font-size:30px;font-weight:700;letter-spacing:-0.04em;margin-top:8px">3<span class="mut" style="font-size:14px;font-weight:500;letter-spacing:0"> days</span></div>
+        <div style="font-size:14px;font-weight:600;margin-top:6px">Spotify</div><div class="num mut" style="font-size:12.5px">$11.99</div></div>
+      <div class="t"><div class="lbl">This week</div>
+        <div class="num" style="font-size:22px;font-weight:700;letter-spacing:-0.03em;margin-top:6px">$441</div>
+        <div style="display:flex;gap:4px;align-items:flex-end;height:48px;margin-top:8px">${wk.map((v,i)=>`<div style="flex:1;height:${v/mx*48}px;border-radius:3px;background:${i===6?'var(--acc)':'var(--track)'}"></div>`).join('')}</div></div>
+      <div class="t"><div class="lbl">Top category</div>
+        <div class="row" style="margin-top:10px">${ring(.77, C.Groceries)}<div style="text-align:right"><div class="num" style="font-size:20px;font-weight:700;letter-spacing:-0.03em">$412</div><div class="mut" style="font-size:12px">Groceries</div></div></div>
+        <div class="mut" style="font-size:11.5px;margin-top:8px">$126 left · +$38 rolled in</div></div>
+      <div class="t"><div class="lbl">By card</div>
+        <div style="display:flex;height:8px;gap:2px;border-radius:4px;overflow:hidden;margin-top:10px">${cards.map(c=>`<div style="flex:${c.spent};background:${c.bg}"></div>`).join('')}</div>
+        ${cards.map(c=>`<div class="row" style="font-size:12.5px;margin-top:8px"><span style="display:flex;align-items:center;gap:6px"><i style="width:14px;height:10px;border-radius:3px;background:${c.bg}"></i>${c.n.split(' ')[0]}</span><span class="num mut">${fmt(c.spent)}</span></div>`).join('')}</div>
+      <div class="t w row"><div><div class="lbl">Subscriptions</div><div style="font-size:15px;font-weight:600;margin-top:4px;white-space:nowrap">6 active · <span class="num">$87</span>/mo</div></div>
+        <div style="display:flex">${subs.map((s,i)=>`<div class="logo" style="width:28px;height:28px;border-radius:50%;font-size:11px;background:${s[1]};margin-left:${i?-8:0}px;border:2px solid var(--card)">${s[0]}</div>`).join('')}</div></div>
+    </div>`, 'Home');
+};
+S.activity = th => {
+  const day = (h, tot, rows) => `<div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">${h}</span><span class="num mut" style="font-size:13px">${tot}</span></div><div class="group">${rows.join('')}</div>`;
+  return phone(th, `
+    <div class="row" style="margin-top:14px"><div class="title">Activity</div><div class="mut" style="font-size:14px">November ▾</div></div>
+    <div style="display:flex;gap:10px;margin-top:10px">
+      <div class="t" style="flex:1;padding:12px 14px"><div class="lbl">Spent</div><div class="num" style="font-size:20px;font-weight:700;letter-spacing:-0.03em">$3,021</div></div>
+      <div class="t" style="flex:1;padding:12px 14px"><div class="lbl">Income</div><div class="num pos" style="font-size:20px;font-weight:700;letter-spacing:-0.03em">$5,880</div></div>
+    </div>
+    <div style="background:var(--card);border-radius:12px;padding:10px 12px;font-size:14.5px;margin-top:10px" class="mut">⌕  Search</div>
+    <div class="pills" style="margin-top:10px"><span class="pill on">All</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span><span class="pill">Shopping</span></div>
+    ${day('Today','−$70.71',[li('T','#c8102e',"Trader Joe's",'Groceries · Pending','−$64.21'), li('B','#0a5fa8','Blue Bottle','Dining','−$6.50')])}
+    ${day('Yesterday','−$73.00',[li('S','#f2c400','Shell','Transport','−$48.10'), li('C','#00704a','Chipotle','Dining','−$24.90')])}
+    ${day('Friday, Nov 21','+$2,940.00',[li('P','#2fae57','Payroll','Income','+$2,940.00','pos')])}
+  `, 'Activity');
+};
+S.txn = th => phone(th, `
+    <div class="back">‹ Activity</div>
+    <div style="text-align:center;margin-top:16px">
+      <div class="logo" style="width:64px;height:64px;border-radius:18px;font-size:26px;background:#c8102e;margin:0 auto">T</div>
+      <div style="font-size:17px;font-weight:600;margin-top:12px">Trader Joe's</div>
+      <div class="num" style="font-size:44px;font-weight:700;letter-spacing:-0.04em;margin-top:2px">−$64.21</div>
+      <div class="mut" style="font-size:13px">Today, 6:42 PM · <span class="acc">Pending</span></div>
+    </div>
+    <div class="group" style="margin-top:20px">
+      <div class="li"><span style="flex:1">Category</span><span style="display:flex;align-items:center;gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:${C.Groceries}"></i>Groceries</span><span class="mut">›</span></div>
+      <div class="li"><span style="flex:1">Account</span><span class="mut">Rewards Card •• 7734</span></div>
+      <div class="li"><span style="flex:1">Location</span><span class="mut">Brooklyn, NY</span></div>
+    </div>
+    <div class="t" style="margin-top:10px;border-radius:16px">
+      <div class="row"><span class="lbl"><i style="background:${C.Groceries}"></i>Groceries budget</span><span class="num" style="font-size:13px;font-weight:600">$126 left</span></div>
+      <div class="bar" style="margin-top:10px"><div class="f" style="width:76.6%;background:${C.Groceries}"></div><div class="f" style="left:64.6%;width:12%;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 5px);border-radius:0"></div><div class="tk" style="left:76.6%"></div></div>
+      <div class="mut" style="font-size:11.5px;margin-top:8px">This purchase used 12% of the month's grocery budget</div>
+    </div>
+    <div class="group" style="margin-top:10px">
+      <div class="li"><span style="flex:1">Exclude from budgets</span><div class="tog off"></div></div>
+      <div class="li"><span style="flex:1">Note</span><span class="mut">Add a note</span></div>
+    </div>`, 'Activity');
+S.budgets = th => {
+  const rows = budgets.map(x => { const a=x.b+x.roll, l=a-x.spent, over=l<0, p=Math.min(1,x.spent/a);
+    return `<div class="li" style="flex-wrap:wrap;gap:0 12px">
+      <div class="logo" style="background:color-mix(in srgb, ${C[x.n]} 18%, transparent);color:${C[x.n]}">${x.n[0]}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;display:flex;gap:6px;align-items:center">${x.n}${x.roll?`<span class="chip ${x.roll<0?'n':''}">${x.roll>0?'+':'−'}${fmt(x.roll)}</span>`:''}</div><div class="mut num" style="font-size:12.5px">${fmt(x.spent)} of ${fmt(a)}</div></div>
+      <div style="text-align:right"><div class="num ${over?'neg':''}" style="font-size:15px;font-weight:600">${over?'−':''}${fmt(l)}</div><div class="mut" style="font-size:11px">${over?'over':'left'}</div></div>
+      <div class="bar" style="flex-basis:100%;height:6px;margin:10px 0 2px"><div class="f" style="width:${p*100}%;background:${over?'var(--neg)':C[x.n]}"></div><div class="tk" style="left:${pace*100}%;width:1.5px;opacity:.6"></div></div></div>`; }).join('');
+  return phone(th, `
+    <div class="row" style="margin-top:14px"><div class="title">Budgets</div><div class="mut" style="font-size:14px">‹ Nov ›</div></div>
+    <div class="t" style="margin-top:10px">
+      <div class="row" style="align-items:flex-end"><div><div class="lbl">Left this month</div><div class="num" style="font-size:34px;font-weight:700;letter-spacing:-0.04em;line-height:1.1">$445</div></div><div style="text-align:right"><div class="mut" style="font-size:12px">of $1,616</div><div class="pos" style="font-size:12px;font-weight:500">+$86 from October</div></div></div>
+      <div style="display:flex;height:10px;gap:2px;border-radius:5px;overflow:hidden;margin-top:12px">${budgets.map(b=>`<div style="flex:${b.spent};background:${C[b.n]}"></div>`).join('')}<div style="flex:445;background:var(--track)"></div></div>
+    </div>
+    <div class="group" style="margin-top:10px">${rows}</div>
+    <div style="text-align:center;margin-top:12px;font-size:14.5px;font-weight:500" class="acc">+ New budget</div>`, 'Budgets');
+};
+S.budget = th => {
+  const hist = [['Jun',500,520],['Jul',480,470],['Aug',510,455],['Sep',555,505],['Oct',550,512],['Nov',538,412]], mx = 560;
+  const tx = [li('T','#c8102e',"Trader Joe's",'Today','−$64.21'), li('W','#00674b','Whole Foods','Nov 19','−$88.40'), li('T','#c8102e',"Trader Joe's",'Nov 15','−$51.77')];
+  return phone(th, `
+    <div class="row back"><span>‹ Budgets</span><span>Edit</span></div>
+    <div style="margin-top:14px" class="lbl"><i style="background:${C.Groceries}"></i>Groceries · November</div>
+    <div class="row" style="align-items:flex-end"><div class="num" style="font-size:46px;font-weight:700;letter-spacing:-0.045em">$126<span class="mut" style="font-size:16px;font-weight:500;letter-spacing:0"> left</span></div><div class="mut num" style="font-size:12.5px;text-align:right;padding-bottom:10px">$412 of $538<br>$500 + $38 rolled in</div></div>
+    <div class="bar" style="height:10px"><div class="f" style="width:76.6%;background:${C.Groceries}"></div><div class="tk" style="left:76.6%"></div></div>
+    <div class="mut" style="font-size:11.5px;margin-top:6px">On track · pace for today is $412</div>
+    <div class="t" style="margin-top:14px">
+      <div class="row"><span class="lbl">Last 6 months</span><span class="mut" style="font-size:11px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--track);margin-right:4px"></span>available <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${C.Groceries};margin:0 4px 0 8px"></span>spent</span></div>
+      <div style="display:flex;gap:12px;align-items:flex-end;height:92px;margin-top:12px">${hist.map(h=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="position:relative;width:100%;height:${h[1]/mx*76}px;border-radius:5px;background:var(--track)"><div style="position:absolute;left:0;right:0;bottom:0;height:${Math.min(h[2],h[1]+20)/mx*76}px;border-radius:5px;background:${h[2]>h[1]?'var(--neg)':C.Groceries};opacity:${h[0]==='Nov'?1:.75}"></div></div><span class="mut" style="font-size:10px">${h[0]}</span></div>`).join('')}</div>
+    </div>
+    <div class="sh">Leftover money</div>
+    <div class="seg"><span class="on">Roll over all</span><span>Only savings</span><span>Don't roll</span></div>
+    <div class="sh">Transactions</div>
+    <div class="group">${tx.join('')}</div>`, 'Budgets');
+};
+const ev = (d, logo, col, n, sub, amt, soon=false) => `<div class="ev"><div class="node ${soon?'soon':''}"></div><div style="width:34px;text-align:center"><div class="mut" style="font-size:10.5px;font-weight:600">${d[0]}</div><div style="font-size:18px;font-weight:700;letter-spacing:-0.02em">${d[1]}</div></div><div class="logo" style="background:${col}">${logo}</div><div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">${n}</div><div class="mut" style="font-size:12px">${sub}</div></div><div class="num" style="font-size:14.5px;font-weight:600">${amt}</div></div>`;
+S.recurring = th => phone(th, `
+    <div class="title" style="margin-top:14px">Recurring</div>
+    <div class="mut" style="font-size:13px">About <span class="num" style="color:var(--fg);font-weight:600">$2,104</span> a month in bills &amp; subscriptions</div>
+    <div class="seg" style="margin-top:12px"><span class="on">Upcoming</span><span>Subscriptions</span><span>Income</span></div>
+    <div class="sh">This week</div>
+    <div class="tl">
+      ${ev(['WED','26'],'S','#1db954','Spotify','Rewards Card','$11.99',true)}
+      ${ev(['FRI','28'],'V','#cd040b','Verizon','Everyday Debit','$85.00')}
+      ${ev(['SAT','29'],'N','#e50914','Netflix','<span class="acc" style="font-weight:600">↑ $2.00 more</span>','$17.49')}
+    </div>
+    <div class="sh">Next week</div>
+    <div class="tl">
+      ${ev(['MON','1'],'R','#636366','Rent','Everyday Debit','$1,850.00')}
+      ${ev(['WED','3'],'G','#ff9f0a','Gym','Travel Card','$45.00')}
+    </div>`, 'Recurring');
+S.subs = th => {
+  const subs = [['N','#e50914','Netflix','Monthly · since 2019',17.49],['S','#1db954','Spotify','Monthly · since 2021',11.99],['Y','#ff0033','YouTube Premium','Monthly',13.99],['G','#ff9f0a','Gym','Monthly',45.00],['i','#0a84ff','Cloud storage','Monthly',2.99],['D','#5856d6','Duolingo','Yearly · renews Mar 2','84.00/yr']];
+  return phone(th, `
+    <div class="title" style="margin-top:14px">Recurring</div>
+    <div class="mut" style="font-size:13px">About <span class="num" style="color:var(--fg);font-weight:600">$2,104</span> a month in bills &amp; subscriptions</div>
+    <div class="seg" style="margin-top:12px"><span>Upcoming</span><span class="on">Subscriptions</span><span>Income</span></div>
+    <div class="grid" style="margin-top:12px">
+      <div class="t"><div class="lbl">Per month</div><div class="num" style="font-size:24px;font-weight:700;letter-spacing:-0.03em">$87.43</div></div>
+      <div class="t"><div class="lbl">Per year</div><div class="num" style="font-size:24px;font-weight:700;letter-spacing:-0.03em">$1,049</div></div>
+    </div>
+    <div class="group" style="margin-top:10px">${subs.map(s=>li(s[0],s[1],s[2],s[3],typeof s[4]==='number'?fmt(s[4],true):'$'+s[4])).join('')}</div>
+    <div class="t" style="margin-top:10px;border-radius:16px;display:flex;gap:12px;align-items:center">
+      <div class="logo" style="background:color-mix(in srgb,var(--acc) 15%,transparent);color:var(--acc)">?</div>
+      <div style="flex:1"><div style="font-size:14px;font-weight:600">Found 1 possible subscription</div><div class="mut" style="font-size:12px">"Hulu" $7.99 charged twice. Track it?</div></div><span class="acc" style="font-weight:600;font-size:14px">Review</span>
+    </div>`, 'Recurring');
+};
+S.wallet = th => {
+  const off = 54;
+  return phone(th, `
+    <div class="row" style="margin-top:14px"><div class="title">Wallet</div><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:20px">+</div></div>
+    <div class="mut" style="font-size:13px">Net worth <span class="num" style="color:var(--fg);font-weight:600">$18,240.15</span> · <span class="pos">↑ $1,208</span> this month</div>
+    <div class="stack" style="height:${off*3+200}px;margin-top:16px">${cards.map((c,i)=>cardEl(c, i*off)).join('')}</div>
+    <div class="row" style="margin-top:20px"><span class="h2">Latest Transactions</span><span class="mut" style="font-size:13px">See all</span></div>
+    <div class="group" style="margin-top:8px">${li('T','#c8102e',"Trader Joe's",'Rewards Card · 2 hours ago','$64.21')}${li('B','#0a5fa8','Blue Bottle','Rewards Card · 5 hours ago','$6.50')}</div>`, 'Wallet');
+};
+S.account = th => {
+  const wk = [42, 18, 96, 30, 64, 120, 71], mx = Math.max(...wk);
+  return phone(th, `
+    <div class="row back"><span>‹ Wallet</span><span style="width:28px;height:28px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--fg)">•••</span></div>
+    <div class="stack" style="height:200px;margin-top:12px">${cardEl(cards[3], 0)}</div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <div class="t" style="flex:1;border-radius:14px;padding:12px"><div class="mut" style="font-size:11.5px">Due Dec 4</div><div class="num" style="font-size:17px;font-weight:600;margin-top:2px">$1,829.62</div><div class="pos" style="font-size:11.5px;margin-top:2px">Autopay on</div></div>
+      <div class="t" style="flex:1;border-radius:14px;padding:12px"><div class="mut" style="font-size:11.5px">Available credit</div><div class="num" style="font-size:17px;font-weight:600;margin-top:2px">$6,170</div><div class="bar" style="height:4px;margin-top:9px"><div class="f" style="width:23%;background:var(--fg)"></div></div></div>
+    </div>
+    <div class="t" style="margin-top:8px;border-radius:14px">
+      <div class="row"><span style="font-size:13px;font-weight:600">This week</span><span class="num mut" style="font-size:13px">$441</span></div>
+      <div style="display:flex;gap:10px;align-items:flex-end;height:64px;margin-top:10px">${wk.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="width:100%;height:${v/mx*48}px;border-radius:4px;background:${i===6?'var(--fg)':'var(--track)'}"></div><span class="mut" style="font-size:10px">${'MTWTFSS'[i]}</span></div>`).join('')}</div>
+    </div>
+    <div class="h2" style="margin-top:18px">Latest Transactions</div>
+    <div class="group" style="margin-top:8px">${li('T','#c8102e',"Trader Joe's",'2 hours ago','$64.21')}${li('B','#0a5fa8','Blue Bottle','5 hours ago','$6.50')}</div>`, 'Wallet');
+};
+S.link = th => `<div class="phone ${th}">${status()}<div class="scroll" style="opacity:.35">
+    <div class="title" style="margin-top:14px">Wallet</div>
+    <div class="stack" style="height:362px;margin-top:40px">${cards.map((c,i)=>cardEl(c, i*54)).join('')}</div></div>
+    <div style="position:absolute;inset:0;background:rgba(0,0,0,.25)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:28px 28px 0 0;padding:10px 22px 34px">
+      <div style="width:36px;height:5px;border-radius:3px;background:var(--chip);margin:0 auto 18px"></div>
+      <div style="width:56px;height:56px;border-radius:16px;background:var(--fg);color:var(--bg);display:grid;place-items:center;margin:0 auto"><svg width="26" height="26" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8 10 4l7 4M4.5 9v6M8 9v6M12 9v6M15.5 9v6M3 16.5h14"/></svg></div>
+      <div style="font-size:22px;font-weight:700;letter-spacing:-0.02em;text-align:center;margin-top:14px">Add an account</div>
+      <div class="mut" style="font-size:14px;text-align:center;margin-top:6px;line-height:1.45">You'll sign in to your bank on Plaid's secure page. Your bank password never touches this app.</div>
+      <div style="background:var(--bg);border-radius:14px;padding:12px 14px;margin-top:18px">
+        <div class="row" style="font-size:13px"><span style="font-weight:600">Connections</span><span class="num mut">4 of 10 used</span></div>
+        <div style="display:flex;gap:3px;margin-top:8px">${Array.from({length:10},(_,i)=>`<div style="flex:1;height:6px;border-radius:3px;background:${i<4?'var(--fg)':'var(--track)'}"></div>`).join('')}</div>
+        <div class="mut" style="font-size:11.5px;margin-top:8px">Each bank login uses one. Removing a bank doesn't give the slot back.</div>
+      </div>
+      <div class="btn" style="margin-top:18px">Continue to Plaid</div>
+      <div class="mut" style="text-align:center;font-size:15px;margin-top:14px">Cancel</div>
+    </div></div>`;
+S.settings = th => {
+  const g = (h, rows) => `<div class="sh">${h}</div><div class="group">${rows.join('')}</div>`;
+  const r = (l, right) => `<div class="li"><span style="flex:1;font-size:15px">${l}</span>${right}</div>`;
+  return phone(th, `
+    <div class="back">‹ Wallet</div>
+    <div class="title" style="margin-top:6px">Settings</div>
+    ${g('Security',[r('Require Face ID','<div class="tog"></div>')])}
+    ${g('Sync',[r('Last synced','<span class="mut">2 min ago</span>'), r('Background refresh','<div class="tog"></div>'), r('<span class="acc">Check banks for new transactions</span>','')])}
+    ${g('Plaid',[r('Mode','<span class="mut">Live · Trial plan ›</span>'), r('Connections','<span class="mut num">4 of 10</span>'), r('API keys','<span class="mut">Saved in Keychain ›</span>')])}
+    ${g('Data',[r('Export encrypted backup','<span class="mut">›</span>'), r('Restore from backup','<span class="mut">›</span>')])}
+    ${g('Appearance',[r('Theme','<span class="mut">Match system ›</span>')])}`, 'Wallet');
+};
+
+
+S.wallet2 = th => {
+  const off = 52;
+  const day = (h, tot, rows) => `<div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">${h}</span><span class="num mut" style="font-size:13px">${tot}</span></div><div class="group">${rows.join('')}</div>`;
+  return phone(th, `
+    <div class="row" style="margin-top:14px"><div class="title">Wallet</div><div style="display:flex;gap:8px"><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:15px">⌕</div><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:20px">+</div></div></div>
+    <div class="mut" style="font-size:13px"><span class="num" style="color:var(--fg);font-weight:600">$2,739</span> spent in November across 3 cards</div>
+    <div class="stack" style="height:${off*2+200}px;margin-top:14px">${cards.map((c,i)=>cardEl(c, i*off)).join('')}</div>
+    <div class="pills" style="margin-top:14px"><span class="pill on">All</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span><span class="pill">Shopping</span></div>
+    ${day('Today','−$70.71',[li('T','#c8102e',"Trader Joe's",'Groceries · Rewards ••7734','−$64.21'), li('B','#0a5fa8','Blue Bottle','Dining · Debit ••4821','−$6.50')])}
+    ${day('Yesterday','−$73.00',[li('S','#f2c400','Shell','Transport · Travel ••0042','−$48.10')])}
+  `, 'Wallet');
+};
+S.card = th => {
+  const c = cards[2];
+  const split = [['Groceries',318],['Dining',214],['Shopping',140],['Entertainment',45],['Transport',125.75]];
+  return phone(th, `
+    <div class="row back"><span>‹ Wallet</span><span style="width:28px;height:28px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--fg)">•••</span></div>
+    <div class="stack" style="height:200px;margin-top:12px">${cardEl(c, 0)}</div>
+    <div class="t" style="margin-top:12px">
+      <div class="row" style="align-items:flex-end"><div><div class="lbl">Spent in November</div><div class="num" style="font-size:30px;font-weight:700;letter-spacing:-0.04em">$842.75</div></div><div style="text-align:right;font-size:12px"><div class="pos">↓ $96 vs October</div><div class="mut">38 purchases</div></div></div>
+      <div style="display:flex;height:10px;gap:2px;border-radius:5px;overflow:hidden;margin-top:12px">${split.map(x=>`<div style="flex:${x[1]};background:${C[x[0]]}"></div>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin-top:10px;font-size:12px">${split.slice(0,4).map(x=>`<span class="row"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${C[x[0]]};margin-right:6px"></i>${x[0]}</span><span class="num mut">${fmt(x[1])}</span></span>`).join('')}</div>
+    </div>
+    <div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">Today</span><span class="num mut" style="font-size:13px">−$64.21</span></div>
+    <div class="group">${li('T','#c8102e',"Trader Joe's",'Groceries · Pending','−$64.21')}</div>
+    <div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">Friday, Nov 21</span><span class="num mut" style="font-size:13px">−$31.40</span></div>
+    <div class="group">${li('A','#ff9900','Amazon','Shopping','−$31.40')}</div>
+  `, 'Wallet');
+};
+S.cardmenu = th => `<div class="phone ${th}">${status()}<div class="scroll" style="opacity:.4">
+    <div class="back">‹ Wallet</div>
+    <div class="stack" style="height:200px;margin-top:12px">${cardEl(cards[2], 0)}</div></div>
+    <div style="position:absolute;inset:0;background:rgba(0,0,0,.3)"></div>
+    <div style="position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:28px 28px 0 0;padding:10px 18px 34px">
+      <div style="width:36px;height:5px;border-radius:3px;background:var(--chip);margin:0 auto 14px"></div>
+      <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;text-align:center">Card color</div>
+      <div style="height:110px;border-radius:14px;background:${cards[2].bg};margin-top:16px;position:relative"><span style="position:absolute;left:14px;top:14px;width:24px;height:24px;border-radius:7px;background:#fff;color:#111;font-size:10px;font-weight:700;display:grid;place-items:center">N</span></div><div class="sh" style="margin-top:18px">Color</div>
+      <div style="display:flex;gap:10px;justify-content:space-between">${['#2e2e33','#1f3fa8','#0d6b55','#ff3d7f','#ff6a3d','#9b5de5','#c8a24a'].map((x,i)=>`<span style="width:34px;height:34px;border-radius:50%;background:${x};${i===0?'outline:2.5px solid var(--acc);outline-offset:2px':''}"></span>`).join('')}</div>
+      <div class="group" style="background:var(--bg);margin-top:18px"><div class="li"><span style="flex:1">Nickname</span><span class="mut">Rewards Card ›</span></div><div class="li"><span style="flex:1">Count toward budgets</span><div class="tog"></div></div></div>
+    </div></div>`;
+
+
+const W_head = () => `<div class="row" style="margin-top:14px"><div class="title">Wallet</div><div style="display:flex;gap:8px"><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:15px">⌕</div><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:20px">+</div><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:11.5px;font-weight:600">MS</div></div></div>
+    <div class="mut" style="font-size:13px"><span class="num" style="color:var(--fg);font-weight:600">$2,739</span> spent in November · <span class="num" style="color:var(--fg);font-weight:600">$445</span> left in budgets</div>`;
+const dayG = (h, tot, rows) => `<div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">${h}</span><span class="num mut" style="font-size:13px">${tot}</span></div><div class="group">${rows.join('')}</div>`;
+S.wallet3 = th => phone(th, `${W_head()}
+    <div class="stack" style="height:304px;margin-top:14px">${cards.map((c,i)=>cardEl(c, i*52)).join('')}</div>
+    <div class="pills" style="margin-top:14px"><span class="pill on">All</span><span class="pill">↻ Recurring</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span></div>
+    ${dayG('Today','−$70.71',[li('T','#c8102e',"Trader Joe's",'Groceries · Rewards ••7734','−$64.21'), li('B','#0a5fa8','Blue Bottle','Dining · Debit ••4821','−$6.50')])}
+    ${dayG('Yesterday','−$73.00',[li('S','#f2c400','Shell','Transport · Travel ••0042','−$48.10')])}`, 'Wallet');
+S.walletRec = th => {
+  const up = (d, logo, col, n, sub, amt) => `<div class="li"><div style="width:30px;text-align:center"><div class="mut" style="font-size:10px;font-weight:600">${d[0]}</div><div style="font-size:16px;font-weight:700">${d[1]}</div></div><div class="logo" style="background:${col}">${logo}</div><div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">${n}</div><div class="mut" style="font-size:12.5px">${sub}</div></div><div class="num" style="font-size:15px;font-weight:500">${amt}</div></div>`;
+  return phone(th, `${W_head()}
+    <div class="stack" style="height:304px;margin-top:14px">${cards.map((c,i)=>cardEl(c, i*52)).join('')}</div>
+    <div class="pills" style="margin-top:14px"><span class="pill">All</span><span class="pill on">↻ Recurring</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span></div>
+    <div class="row" style="margin:16px 4px 7px"><span style="font-size:13px;font-weight:600">Coming up</span><span class="acc" style="font-size:13px;font-weight:500">All recurring ›</span></div>
+    <div class="group">${up(['WED','26'],'S','#1db954','Spotify','Rewards ••7734','$11.99')}${up(['FRI','28'],'V','#cd040b','Verizon','Debit ••4821','$85.00')}${up(['SAT','29'],'N','#e50914','Netflix','<span class="acc">↑ $2.00 more</span>','$17.49')}</div>`, 'Wallet');
+};
+S.analytics = th => {
+  const wk = [42, 18, 96, 30, 64, 120, 71], mx = Math.max(...wk);
+  const ring = (p, col) => { const r = 22, c = 2*Math.PI*r; return `<svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--track)" stroke-width="7"/><circle cx="28" cy="28" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${p*c} ${c}" transform="rotate(-90 28 28)"/></svg>`; };
+  const bill = (d, logo, col, n, amt) => `<div style="flex:1;min-width:0"><div class="logo" style="width:30px;height:30px;border-radius:9px;font-size:12px;background:${col}">${logo}</div><div style="font-size:13px;font-weight:600;margin-top:8px">${n}</div><div class="mut num" style="font-size:11.5px">${d} · ${amt}</div></div>`;
+  const months = [2610, 2890, 2540, 3120, 2835, 2739], mm = 3300;
+  return phone(th, `
+    <div class="title" style="margin-top:14px">Analytics</div>
+    <div class="mut" style="font-size:13px">November 2026</div>
+    <div class="grid" style="margin-top:12px">
+      <div class="t w">
+        <div class="lbl"><i style="background:var(--acc)"></i>Left to spend</div>
+        <div class="row" style="align-items:flex-end;margin-top:4px"><div class="num" style="font-size:42px;font-weight:700;letter-spacing:-0.045em;line-height:1">$445</div><div class="mut" style="font-size:12.5px;text-align:right">of $1,616<br>~$64/day · 7 days</div></div>
+        <div class="bar" style="height:10px;margin-top:12px"><div class="f" style="width:72%;background:linear-gradient(90deg,#ffb36b,var(--acc))"></div><div class="tk" style="left:76.6%"></div></div>
+      </div>
+      <div class="t w">
+        <div class="row"><div class="lbl"><i style="background:#1db954"></i>Upcoming bills</div><span class="mut" style="font-size:12px">6 subscriptions · $87/mo ›</span></div>
+        <div style="display:flex;gap:10px;margin-top:10px">${bill('Wed','S','#1db954','Spotify','$11.99')}${bill('Fri','V','#cd040b','Verizon','$85')}${bill('Sat','N','#e50914','Netflix','$17.49')}</div>
+      </div>
+      <div class="t"><div class="lbl">This week</div>
+        <div class="num" style="font-size:22px;font-weight:700;letter-spacing:-0.03em;margin-top:6px">$441</div>
+        <div style="display:flex;gap:4px;align-items:flex-end;height:44px;margin-top:8px">${wk.map((v,i)=>`<div style="flex:1;height:${v/mx*44}px;border-radius:3px;background:${i===6?'var(--acc)':'var(--track)'}"></div>`).join('')}</div></div>
+      <div class="t"><div class="lbl">Top category</div>
+        <div class="row" style="margin-top:8px">${ring(.77, C.Groceries)}<div style="text-align:right"><div class="num" style="font-size:20px;font-weight:700;letter-spacing:-0.03em">$412</div><div class="mut" style="font-size:12px">Groceries</div></div></div></div>
+      <div class="t"><div class="lbl">By card</div>
+        <div style="display:flex;height:8px;gap:2px;border-radius:4px;overflow:hidden;margin-top:10px">${cards.map(c=>`<div style="flex:${c.spent};background:${c.bg}"></div>`).join('')}</div>
+        ${cards.map(c=>`<div class="row" style="font-size:12.5px;margin-top:7px"><span style="display:flex;align-items:center;gap:6px"><i style="width:14px;height:10px;border-radius:3px;background:${c.bg}"></i>${c.n.split(' ')[0]}</span><span class="num mut">${fmt(c.spent)}</span></div>`).join('')}</div>
+      <div class="t"><div class="lbl">6 months</div>
+        <div class="num" style="font-size:20px;font-weight:700;letter-spacing:-0.03em;margin-top:6px">$2,789<span class="mut" style="font-size:11px;font-weight:500;letter-spacing:0"> avg</span></div>
+        <div style="display:flex;gap:4px;align-items:flex-end;height:44px;margin-top:8px">${months.map((v,i)=>`<div style="flex:1;height:${v/mm*44}px;border-radius:3px;background:${i===5?'var(--fg)':'var(--track)'}"></div>`).join('')}</div></div>
+    </div>`, 'Analytics');
+};
+S.recPage = th => S.recurring(th).replace('<div class="title" style="margin-top:14px">Recurring</div>','<div class="back">‹ Analytics</div><div class="title" style="margin-top:6px">Recurring</div>').replace(/<div class="tabs">[\s\S]*<\/div><\/div>$/, tabs('Analytics')+'</div>');
+
+
+const GR = {
+  good: 'radial-gradient(120% 90% at 100% 0%, #d6ff7a 0%, rgba(214,255,122,0) 55%), radial-gradient(90% 80% at 0% 100%, #00a37a 0%, rgba(0,163,122,0) 60%), linear-gradient(160deg, #23c48e 0%, #0a8f6a 100%)',
+  warn: 'radial-gradient(120% 90% at 100% 0%, #ffe58a 0%, rgba(255,229,138,0) 55%), radial-gradient(90% 80% at 0% 100%, #e8590c 0%, rgba(232,89,12,0) 60%), linear-gradient(160deg, #ffb547 0%, #f0821f 100%)',
+  over: 'radial-gradient(120% 90% at 100% 0%, #ffb08a 0%, rgba(255,176,138,0) 55%), radial-gradient(90% 80% at 0% 100%, #a3123b 0%, rgba(163,18,59,0) 60%), linear-gradient(160deg, #ff5a5f 0%, #d61f45 100%)',
+  blue: 'radial-gradient(120% 90% at 100% 0%, #8fb8ff 0%, rgba(143,184,255,0) 55%), radial-gradient(90% 80% at 0% 100%, #142c80 0%, rgba(20,44,128,0) 60%), linear-gradient(160deg, #3d7bff 0%, #1f3fa8 100%)',
+};
+const phoneB = (th, bg, h, body, tab, fade=false) => `<div class="phone ${th}"><div style="position:absolute;inset:0 0 auto 0;height:${h}px;background:${bg};${fade?'-webkit-mask-image:linear-gradient(#000 55%,transparent);mask-image:linear-gradient(#000 55%,transparent);':''}"><div class="grain"></div></div><div class="status" style="color:#fff;position:relative"><span>9:41</span><span>●●● ▮</span></div><div class="scroll" style="position:relative">${body}</div>${tabs(tab)}</div>`;
+
+S.bWallet = th => phoneB(th, GR.good, 290, `
+    <div class="row onB" style="margin-top:14px"><div class="title">Wallet</div><div style="display:flex;gap:8px"><div class="gbtn">⌕</div><div class="gbtn" style="font-size:20px;font-weight:400">+</div><div class="gbtn" style="font-size:11.5px">MS</div></div></div>
+    <div class="onB" style="font-size:13px;opacity:.9"><span class="num" style="font-weight:600">$2,739</span> spent in November</div>
+    <div class="gl" style="margin-top:10px">● $445 left in budgets · on track</div>
+    <div class="stack" style="height:304px;margin-top:16px">${cards.map((c,i)=>cardEl(c, i*52)).join('')}</div>
+    <div class="pills" style="margin-top:14px"><span class="pill on">All</span><span class="pill">↻ Recurring</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span></div>
+    ${dayG('Today','−$70.71',[li2('badge','T','#c8102e',"Trader Joe's",'Groceries · Pending','−$64.21',RWD)])}`, 'Wallet');
+
+S.bAnalytics = th => {
+  const full = S.analytics(th);
+  const ui = full.indexOf('Upcoming bills'); const st = full.lastIndexOf('<div class="t w">', ui); const en = full.indexOf('<div class="tabs">');
+  const inner = full.slice(st, en).replace(/(\s*<\/div>){2}\s*$/, '');
+  let cum=0; const raw=[38,12,64,0,45,88,22,31,0,56,74,19,42,67,0,28,95,41,36,58,120,73,62]; const sp=raw.map(v=>cum+=v);
+  const sl = sp.map((v,i)=>(i?'L':'M')+(i/(sp.length-1)*100).toFixed(1)+','+(30-v/cum*30).toFixed(1)).join(' ');
+  return phoneB(th, GR.good, 360, `
+    <div class="onB">
+      <div class="row" style="margin-top:14px"><div class="title">Analytics</div><svg width="84" height="32" viewBox="0 0 100 30"><path d="${sl}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/></svg></div>
+      <div style="font-size:13px;opacity:.85;margin-top:14px">Left to spend · November</div>
+      <div class="num" style="font-size:72px;font-weight:600;letter-spacing:-0.05em;line-height:1;margin-top:4px">$445<span style="font-size:32px;opacity:.7;letter-spacing:-0.02em">.00</span></div>
+      <div style="position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:16px"><div style="width:72%;height:100%;border-radius:4px;background:#fff"></div><div style="position:absolute;left:76.6%;top:-4px;bottom:-4px;width:2px;background:#0b5c45;border-radius:1px"></div></div>
+      <div class="gl" style="margin-top:14px">● On track · $64/day for 7 days</div>
+    </div>
+    <div class="sheet" style="margin-top:22px"><div class="grid">${inner}</div></div>`, 'Analytics');
+};
+
+S.bBudgets = th => {
+  const rows = budgets.map(x => { const a=x.b+x.roll, l=a-x.spent, over=l<0, p=Math.min(1,x.spent/a);
+    return `<div class="li" style="flex-wrap:wrap;gap:0 12px">
+      <div class="logo" style="background:color-mix(in srgb, ${C[x.n]} 18%, transparent);color:${C[x.n]}">${x.n[0]}</div>
+      <div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600;display:flex;gap:6px;align-items:center">${x.n}${x.roll?`<span class="chip ${x.roll<0?'n':''}">${x.roll>0?'+':'−'}${fmt(x.roll)}</span>`:''}</div><div class="mut num" style="font-size:12.5px">${fmt(x.spent)} of ${fmt(a)}</div></div>
+      <div style="text-align:right"><div class="num ${over?'neg':''}" style="font-size:15px;font-weight:600">${over?'−':''}${fmt(l)}</div><div class="mut" style="font-size:11px">${over?'over':'left'}</div></div>
+      <div class="bar" style="flex-basis:100%;height:6px;margin:10px 0 2px"><div class="f" style="width:${p*100}%;background:${over?'var(--neg)':C[x.n]}"></div><div class="tk" style="left:${pace*100}%;width:1.5px;opacity:.6"></div></div></div>`; }).join('');
+  return phoneB(th, GR.good, 300, `
+    <div class="onB">
+      <div class="row" style="margin-top:14px"><div class="title">Budgets</div><div style="font-size:14px;opacity:.9">‹ Nov ›</div></div>
+      <div class="num" style="font-size:56px;font-weight:600;letter-spacing:-0.05em;line-height:1;margin-top:18px">$445<span style="font-size:18px;font-weight:500;opacity:.8;letter-spacing:0"> left of $1,616</span></div>
+      <div style="display:flex;height:10px;gap:2px;border-radius:5px;overflow:hidden;margin-top:16px">${budgets.map(b=>`<div style="flex:${b.spent};background:rgba(255,255,255,.92)"></div>`).join('')}<div style="flex:445;background:rgba(255,255,255,.28)"></div></div>
+      <div class="gl" style="margin-top:14px">+$86 rolled in from October</div>
+    </div>
+    <div class="sheet" style="margin-top:22px"><div class="group">${rows}</div></div>`, 'Budgets');
+};
+
+S.bCard = th => {
+  const c = cards[0];
+  const split = [['Groceries',412],['Dining',268],['Utilities',210],['Shopping',140],['Transport',96]];
+  return phoneB(th, GR.blue, 470, `
+    <div class="row onB" style="margin-top:10px;font-size:16px"><span>‹ Wallet</span><span class="gbtn" style="width:28px;height:28px">•••</span></div>
+    <div class="stack" style="height:200px;margin-top:14px">${cardEl(c, 0).replace('box-shadow','x').replace('class="card"','class="card" style="box-shadow:0 18px 40px rgba(0,0,0,.35)"')}</div>
+    <div class="onB" style="margin-top:22px;text-align:center">
+      <div style="font-size:13px;opacity:.85">Spent in November</div>
+      <div class="num" style="font-size:52px;font-weight:600;letter-spacing:-0.05em;line-height:1.05">$1,284<span style="font-size:24px;opacity:.7">.10</span></div>
+      <div class="gl" style="margin-top:10px">↓ $96 vs October · 54 purchases</div>
+    </div>
+    <div class="t" style="margin-top:26px">
+      <div style="display:flex;height:10px;gap:2px;border-radius:5px;overflow:hidden">${split.map(x=>`<div style="flex:${x[1]};background:${C[x[0]]}"></div>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin-top:10px;font-size:12px">${split.slice(0,4).map(x=>`<span class="row"><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${C[x[0]]};margin-right:6px"></i>${x[0]}</span><span class="num mut">${fmt(x[1])}</span></span>`).join('')}</div>
+    </div>
+    ${dayG('Today','−$6.50',[li('B','#0a5fa8','Blue Bottle','Dining','−$6.50')])}`, 'Wallet', true);
+};
+
+
+const mini = (c, w=26) => `<span style="position:relative;display:inline-block;width:${w}px;height:${Math.round(w*.64)}px;border-radius:${w/6}px;background:${c.bg};box-shadow:0 0 0 2px var(--card)${isLight(c.bg)?', inset 0 0 0 .5px rgba(0,0,0,.25)':''};flex:none;overflow:hidden"><span style="position:absolute;left:${w*.14}px;top:${w*.2}px;width:${w*.22}px;height:${w*.16}px;border-radius:1.5px;background:linear-gradient(135deg,#f3d27a,#b8913a)"></span></span>`;
+const [DEB, TRV, RWD, WHT] = cards;
+const li2 = (style, logo, col, n, sub, amt, c, amtCls='') => {
+  const lg = `<div style="position:relative;flex:none"><div class="logo" style="background:${col};${col==='#f2c400'?'color:#111':''}">${logo}</div>${style==='badge'?`<span style="position:absolute;right:-6px;bottom:-4px;display:flex">${mini(c,22)}</span>`:''}</div>`;
+  const right = style==='side'
+    ? `<div style="text-align:right"><div class="num ${amtCls}" style="font-size:15px;font-weight:500">${amt}</div><div style="display:flex;justify-content:flex-end;align-items:center;gap:5px;margin-top:4px"><span class="mut mono" style="font-size:10.5px">${c.l}</span>${mini(c,22)}</div></div>`
+    : `<div class="num ${amtCls}" style="font-size:15px;font-weight:500">${amt}</div>`;
+  return `<div class="li">${lg}<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:600">${n}</div><div class="mut" style="font-size:12.5px">${sub}</div></div>${right}</div>`;
+};
+const listScreen = (th, style, title) => phone(th, `
+    <div class="row" style="margin-top:14px"><div class="title">Wallet</div><div style="display:flex;gap:8px"><div style="width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:15px">⌕</div></div></div>
+    <div class="pills" style="margin-top:10px"><span class="pill on">All</span><span class="pill">↻ Recurring</span><span class="pill">Groceries</span><span class="pill">Dining</span><span class="pill">Transport</span></div>
+    ${dayG('Today','−$70.71',[li2(style,'T','#c8102e',"Trader Joe's",'Groceries · Pending','−$64.21',RWD), li2(style,'B','#0a5fa8','Blue Bottle','Dining','−$6.50',DEB)])}
+    ${dayG('Yesterday','−$73.00',[li2(style,'S','#f2c400','Shell','Transport','−$48.10',TRV), li2(style,'C','#00704a','Chipotle','Dining','−$24.90',RWD)])}
+    ${dayG('Friday, Nov 21','−$128.39',[li2(style,'A','#ff9900','Amazon','Shopping','−$31.40',RWD), li2(style,'U','#111','Uber','Transport','−$18.20',TRV), li2(style,'W','#00674b','Whole Foods','Groceries','−$78.79',DEB)])}`, 'Wallet');
+S.listBadge = th => listScreen(th, 'badge');
+S.listSide = th => listScreen(th, 'side');
+
+
+const logoB = (logo, col, c, size=36) => `<div style="position:relative;flex:none"><div class="logo" style="width:${size}px;height:${size}px;border-radius:${size*.28}px;font-size:${size*.4}px;background:${col};${col==='#f2c400'?'color:#111':''}">${logo}</div>${c?`<span style="position:absolute;right:-6px;bottom:-4px;display:flex">${mini(c, size>50?32:22)}</span>`:''}</div>`;
+S.txn2 = th => phone(th, `
+    <div class="back">‹ Wallet</div>
+    <div style="text-align:center;margin-top:16px">
+      <div style="display:inline-block">${logoB('T','#c8102e',RWD,64)}</div>
+      <div style="font-size:17px;font-weight:600;margin-top:12px">Trader Joe's</div>
+      <div class="num" style="font-size:44px;font-weight:700;letter-spacing:-0.04em;margin-top:2px">−$64.21</div>
+      <div class="mut" style="font-size:13px">Today, 6:42 PM · <span class="acc">Pending</span></div>
+    </div>
+    <div class="group" style="margin-top:20px">
+      <div class="li"><span style="flex:1">Category</span><span style="display:flex;align-items:center;gap:6px"><i style="width:8px;height:8px;border-radius:50%;background:${C.Groceries}"></i>Groceries</span><span class="mut">›</span></div>
+      <div class="li"><span style="flex:1">Card</span><span style="display:flex;align-items:center;gap:8px">${mini(RWD,26)}<span class="mut">Rewards Card •• 7734</span></span></div>
+      <div class="li"><span style="flex:1">Location</span><span class="mut">Brooklyn, NY</span></div>
+    </div>
+    <div class="t" style="margin-top:10px;border-radius:16px">
+      <div class="row"><span class="lbl"><i style="background:${C.Groceries}"></i>Groceries budget</span><span class="num" style="font-size:13px;font-weight:600">$126 left</span></div>
+      <div class="bar" style="margin-top:10px"><div class="f" style="width:76.6%;background:${C.Groceries}"></div><div class="f" style="left:64.6%;width:12%;background:repeating-linear-gradient(-45deg,rgba(255,255,255,.55) 0 2px,transparent 2px 5px);border-radius:0"></div><div class="tk" style="left:76.6%"></div></div>
+      <div class="mut" style="font-size:11.5px;margin-top:8px">This purchase used 12% of the month's grocery budget</div>
+    </div>
+    <div class="group" style="margin-top:10px">
+      <div class="li"><span style="flex:1">Exclude from budgets</span><div class="tog off"></div></div>
+      <div class="li"><span style="flex:1">Note</span><span class="mut">Add a note</span></div>
+    </div>`, 'Wallet');
+S.budget2 = th => {
+  const hist = [['Jun',500,520],['Jul',480,470],['Aug',510,455],['Sep',555,505],['Oct',550,512],['Nov',538,412]], mx = 560;
+  return phoneB(th, GR.good, 330, `
+    <div class="onB">
+      <div class="row" style="margin-top:10px;font-size:16px"><span>‹ Budgets</span><span>Edit</span></div>
+      <div style="font-size:13px;opacity:.85;margin-top:16px">Groceries · November</div>
+      <div class="num" style="font-size:64px;font-weight:600;letter-spacing:-0.05em;line-height:1;margin-top:4px">$126<span style="font-size:18px;font-weight:500;opacity:.8;letter-spacing:0"> left</span></div>
+      <div style="font-size:12.5px;opacity:.85;margin-top:6px" class="num">$412 of $538 · $500 budget + $38 rolled in</div>
+      <div style="position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.28);margin-top:14px"><div style="width:76.6%;height:100%;border-radius:4px;background:#fff"></div><div style="position:absolute;left:76.6%;top:-4px;bottom:-4px;width:2px;background:#0b5c45;border-radius:1px"></div></div>
+      <div class="gl" style="margin-top:12px">● On track · pace for today is $412</div>
+    </div>
+    <div class="sheet" style="margin-top:20px">
+      <div class="t">
+        <div class="row"><span class="lbl">Last 6 months</span><span class="mut" style="font-size:11px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--track);margin-right:4px"></span>available <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${C.Groceries};margin:0 4px 0 8px"></span>spent</span></div>
+        <div style="display:flex;gap:12px;align-items:flex-end;height:80px;margin-top:10px">${hist.map(h=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:5px"><div style="position:relative;width:100%;height:${h[1]/mx*64}px;border-radius:5px;background:var(--track)"><div style="position:absolute;left:0;right:0;bottom:0;height:${Math.min(h[2],h[1]+20)/mx*64}px;border-radius:5px;background:${h[2]>h[1]?'var(--neg)':C.Groceries};opacity:${h[0]==='Nov'?1:.75}"></div></div><span class="mut" style="font-size:10px">${h[0]}</span></div>`).join('')}</div>
+      </div>
+      <div class="sh">Leftover money</div>
+      <div class="seg"><span class="on">Roll over all</span><span>Only savings</span><span>Don't roll</span></div>
+      <div class="sh">Transactions</div>
+      <div class="group">${li2('badge','T','#c8102e',"Trader Joe's",'Today','−$64.21',RWD)}${li2('badge','W','#00674b','Whole Foods','Nov 19','−$88.40',DEB)}</div>
+    </div>`, 'Budgets');
+};
+const ev2 = (d, logo, col, n, sub, amt, c, soon=false) => `<div class="ev"><div class="node ${soon?'soon':''}"></div><div style="width:34px;text-align:center"><div class="mut" style="font-size:10.5px;font-weight:600">${d[0]}</div><div style="font-size:18px;font-weight:700;letter-spacing:-0.02em">${d[1]}</div></div>${logoB(logo,col,c)}<div style="flex:1;min-width:0;margin-left:4px"><div style="font-size:14.5px;font-weight:600">${n}</div><div class="mut" style="font-size:12px">${sub}</div></div><div class="num" style="font-size:14.5px;font-weight:600">${amt}</div></div>`;
+S.recurring2 = th => phone(th, `
+    <div class="back">‹ Analytics</div>
+    <div class="title" style="margin-top:6px">Recurring</div>
+    <div class="mut" style="font-size:13px">About <span class="num" style="color:var(--fg);font-weight:600">$2,104</span> a month in bills &amp; subscriptions</div>
+    <div class="seg" style="margin-top:12px"><span class="on">Upcoming</span><span>Subscriptions</span><span>Income</span></div>
+    <div class="sh">This week</div>
+    <div class="tl">
+      ${ev2(['WED','26'],'S','#1db954','Spotify','Monthly','$11.99',RWD,true)}
+      ${ev2(['FRI','28'],'V','#cd040b','Verizon','Monthly','$85.00',DEB)}
+      ${ev2(['SAT','29'],'N','#e50914','Netflix','<span class="acc" style="font-weight:600">↑ $2.00 more</span>','$17.49',RWD)}
+    </div>
+    <div class="sh">Next week</div>
+    <div class="tl">
+      ${ev2(['MON','1'],'R','#636366','Rent','Monthly','$1,850.00',DEB)}
+      ${ev2(['WED','3'],'G','#ff9f0a','Gym','Monthly','$45.00',TRV)}
+    </div>`, 'Analytics');
+S.link2 = th => { const base = S.bWallet(th); const l = S.link(th); const ov = l.slice(l.indexOf('<div style="position:absolute;inset:0;background:rgba(0,0,0,.25)">')); const o = base.slice(0, base.lastIndexOf('</div>')) + ov.replace('rgba(0,0,0,.25)','rgba(0,0,0,.4)').replace('4 of 10 used','3 of 10 used'); const seg='<div style="flex:1;height:6px;border-radius:3px;background:var(--fg)"></div>'; const k=o.lastIndexOf(seg); return o.slice(0,k)+seg.replace('var(--fg)','var(--track)')+o.slice(k+seg.length); };
+S.settings2 = th => S.settings(th).replace('Connections\',\'<span class="mut num">4 of 10</span>','x').replace('4 of 10','3 of 10');
+
+
+S.whiteWallet = th => phoneB(th, GR.good, 290, `
+    <div class="row onB" style="margin-top:14px"><div class="title">Wallet</div><div style="display:flex;gap:8px"><div class="gbtn">⌕</div><div class="gbtn" style="font-size:20px;font-weight:400">+</div><div class="gbtn" style="font-size:11.5px">MS</div></div></div>
+    <div class="onB" style="font-size:13px;opacity:.9"><span class="num" style="font-weight:600">$2,953</span> spent in November</div>
+    <div class="gl" style="margin-top:10px">● $445 left in budgets · on track</div>
+    <div class="stack" style="height:${52*3+200}px;margin-top:16px">${cards.map((c,i)=>cardEl(c, i*52)).join('')}</div>
+    ${dayG('Today','−$76.21',[li2('badge','S','#00704a','Starbucks','Dining · Pending','−$12.00',WHT), li2('badge','T','#c8102e',"Trader Joe's",'Groceries','−$64.21',RWD)])}`, 'Wallet');
+
+const CAPS = { home:'Home', activity:'Activity', txn:'Transaction', budgets:'Budgets', budget:'Budget detail', recurring:'Recurring · upcoming', subs:'Recurring · subscriptions', wallet:'Wallet', account:'Account detail', link:'Add an account', settings:'Settings', wallet2:'Wallet (cards + all transactions)', card:'Card detail', cardmenu:'Card menu (••• button)', wallet3:'Wallet (home)', walletRec:'Wallet · Recurring filter', analytics:'Analytics', recPage:'Recurring (opened from Analytics)', bWallet:'Wallet', bAnalytics:'Analytics', bBudgets:'Budgets', bCard:'Card detail (card color)', listBadge:'Card icon A · badge on the logo', listSide:'Card icon B · under the amount', txn2:'Transaction', budget2:'Budget detail', recurring2:'Recurring', link2:'Add an account', settings2:'Settings', whiteWallet:'Wallet with a white card' };
+document.getElementById('root').innerHTML = `<div class="phones">${PAIR.map(([s,th])=>`<div><div class="cap">${CAPS[s]} · ${th}</div>${S[s](th)}</div>`).join('')}</div>`;
+</script>
+</body></html>

@@ -28,7 +28,6 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ### Open items (must be closed before the related work starts)
 | # | Item | Blocks |
 |---|------|--------|
-| O-2 | How Hosted Link hands control back (redirect vs polling `/link/token/get`) — settled by the linking spike | §2 |
 | O-3 | App icon (name decided: **Moneta**) | Final build |
 
 ---
@@ -43,7 +42,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ## 2. Plaid connection
 - **PL-1** Plaid `client_id` and `secret` are entered once in Settings and stored only in the Keychain. They never appear in logs, exports, or the UI after saving; the UI shows "Saved in Keychain".
 - **PL-2** The mode is switchable between **Sandbox** and **Live (Trial plan)**. Each mode keeps its own data; switching never mixes transactions.
-- **PL-3** Adding an account opens Plaid **Hosted Link** in an `ASWebAuthenticationSession` sheet. No universal links are used.
+- **PL-3** Adding an account opens Plaid **Hosted Link** in browser mode (`is_mobile_app = false`, no `redirect_uri`) in an `ASWebAuthenticationSession` sheet. Plaid sends the user back via `completion_redirect_uri = moneta://link-complete`. On that callback the app reads the `public_token` from `/link/token/get`. No universal links are used (see `docs/spikes/hosted-link.md`).
 - **PL-4** Banks that log in on their own website (OAuth) complete successfully in Sandbox, tested with Plaid's Sandbox OAuth institution.
 - **PL-5** After linking, the temporary token is exchanged for an access token. The access token is stored only in the Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
 - **PL-6** The Add-account sheet shows **"N of 10 used"** connections. At 10 the Continue button is disabled and the sheet explains why.
@@ -247,3 +246,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **E-11** Each schema change includes a migration test that opens a store created by the previous schema version, migrates it, and checks that all user data survived: budgets, rollover settings, category changes, exclusions, notes, recurring edits, card colors and nicknames.
 - **E-12** User-entered data is stored separately from data synced from Plaid, so re-syncing or changing sync logic never overwrites user edits. Edits are linked to Plaid data by stable IDs (transaction ID, account ID, stream ID).
 - **E-13** Settings and feature flags have defaults, so a newly added setting never breaks existing installs.
+
+### 11.4 Performance
+- **E-14** All network, sync, Keychain and file work uses Swift concurrency (`async`/`await`) and never blocks the main thread. The UI stays responsive during sync.
+- **E-15** Screens show **skeleton placeholders** in the shape of the real content while data loads for the first time, for example the card stack, transaction rows and widget tiles. They never show a blank screen or a lone spinner. Later refreshes keep the existing content on screen.
