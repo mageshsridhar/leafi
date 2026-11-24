@@ -247,3 +247,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **E-11** Each schema change includes a migration test that opens a store created by the previous schema version, migrates it, and checks that all user data survived: budgets, rollover settings, category changes, exclusions, notes, recurring edits, card colors and nicknames.
 - **E-12** User-entered data is stored separately from data synced from Plaid, so re-syncing or changing sync logic never overwrites user edits. Edits are linked to Plaid data by stable IDs (transaction ID, account ID, stream ID).
 - **E-13** Settings and feature flags have defaults, so a newly added setting never breaks existing installs.
+
+### 11.4 Performance
+- **E-14** All network, sync, Keychain and file work uses Swift concurrency (`async`/`await`) and never blocks the main thread. The UI stays responsive during sync.
+- **E-15** Screens show **skeleton placeholders** in the shape of the real content while data loads for the first time, for example the card stack, transaction rows and widget tiles. They never show a blank screen or a lone spinner. Later refreshes keep the existing content on screen.
