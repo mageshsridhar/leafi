@@ -98,10 +98,11 @@ struct WalletView: View {
 
     private var searchAnimation: Animation { WalletHero.animation }
 
+    /// Mirrors closing: the other cards step aside first, then the card flies out.
     private func open(_ cardID: String) {
-        withAnimation(WalletHero.animation) {
-            focusedCardID = cardID
-            selectedCardID = cardID
+        withAnimation(.easeIn(duration: 0.18)) { focusedCardID = cardID }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+            withAnimation(WalletHero.animation) { selectedCardID = cardID }
         }
     }
 
@@ -163,8 +164,7 @@ struct WalletView: View {
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow(font: .largeTitle.bold()).padding(.top, 8)
-            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals,
-                              curve: w.spendingCurve, health: w.health)
+            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
         }
     }
 
