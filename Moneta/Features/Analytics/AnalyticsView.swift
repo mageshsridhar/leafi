@@ -116,6 +116,7 @@ struct AnalyticsView: View {
                     Text(share.card.name.split(separator: " ").first.map(String.init) ?? share.card.name).lineLimit(1)
                     Spacer()
                     Text(MoneyFormat.amount(share.amount, cents: false)).foregroundStyle(Theme.secondaryText).monospacedDigit()
+                        .lineLimit(1).fixedSize()
                 }
                 .font(.caption)
             }

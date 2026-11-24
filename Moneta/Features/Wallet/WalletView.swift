@@ -6,6 +6,7 @@ struct WalletView: View {
     @State private var filter: WalletFilter = .all
     @State private var search = ""
     @State private var isSearching = false
+    @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
     var onAddAccount: () -> Void = {}
     var onOpenSettings: () -> Void = {}
 
@@ -61,7 +62,8 @@ struct WalletView: View {
                 BannerButton(systemImage: nil, text: "MS", label: "Settings", action: onOpenSettings)
             }
             .padding(.top, 8)
-            (Text(MoneyFormat.amount(w.walletTotal)).fontWeight(.semibold) + Text(" spent in \(w.today.monthKey.name)"))
+            let spend = SpendText.summary(w.walletTotal, month: w.today.monthKey.name)
+            (Text(spend.0).fontWeight(.semibold) + Text(spend.1))
                 .font(.subheadline).opacity(0.9)
             if !w.plans.isEmpty {
                 GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
@@ -72,7 +74,7 @@ struct WalletView: View {
     // MARK: Cards (W-2, W-3)
 
     private func stack(_ w: WalletModel) -> some View {
-        let offset = WalletModel.stackOffset(cardCount: w.cards.count)
+        let offset = WalletModel.stackOffset(cardCount: w.cards.count, base: stripHeight)
         return ZStack(alignment: .top) {
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
                 NavigationLink(value: card) {
@@ -82,7 +84,7 @@ struct WalletView: View {
                 .offset(y: CGFloat(index) * offset)
             }
         }
-        .frame(height: WalletModel.stackHeight(cardCount: w.cards.count), alignment: .top)
+        .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight), alignment: .top)
     }
 
     private func logo(for card: Card) -> Data? {

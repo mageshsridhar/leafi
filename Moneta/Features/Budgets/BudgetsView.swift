@@ -65,9 +65,15 @@ struct BudgetsView: View {
                 .tint(.white)
             }
             .padding(.top, 8)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                RollingAmount(value: totals.left, font: .system(size: 52, weight: .semibold))
-                Text("left of \(MoneyFormat.amount(totals.available, cents: false))").font(.headline).opacity(0.85)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    RollingAmount(value: totals.left, font: .system(size: 52, weight: .semibold)).fixedSize()
+                    Text("left of \(MoneyFormat.amount(totals.available, cents: false))").font(.headline).opacity(0.85).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    RollingAmount(value: totals.left, font: .system(size: 52, weight: .semibold))
+                    Text("left of \(MoneyFormat.amount(totals.available, cents: false))").font(.headline).opacity(0.85)
+                }
             }
             .padding(.top, 10)
             SegmentedBar(segments: statuses.map { .init(color: .white.opacity(0.92), weight: max(0, NSDecimalNumber(decimal: $0.spent).doubleValue)) }

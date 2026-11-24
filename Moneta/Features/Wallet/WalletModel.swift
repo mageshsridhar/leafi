@@ -50,11 +50,12 @@ struct WalletModel {
     static let baseOffset: CGFloat = 52
     /// Strips stay 52 pt apart up to 4 cards; beyond that they tighten so the stack is never
     /// taller than 5 strips plus one full card.
-    static func stackOffset(cardCount: Int) -> CGFloat {
-        cardCount <= 4 ? baseOffset : baseOffset * 5 / CGFloat(cardCount - 1)
+    /// `base` grows with the text size so each strip still shows its name (V-2).
+    static func stackOffset(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
+        cardCount <= 4 ? base : base * 5 / CGFloat(cardCount - 1)
     }
-    static func stackHeight(cardCount: Int) -> CGFloat {
-        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount) * CGFloat(cardCount - 1) + CardFace.height
+    static func stackHeight(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
+        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount, base: base) * CGFloat(cardCount - 1) + CardFace.height
     }
 
     // MARK: Filters and list (W-4, W-5, W-7)

@@ -79,7 +79,7 @@ struct RollingAmount: View {
     var body: some View {
         let (dollars, cents) = MoneyFormat.parts(value)
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(dollars).font(font)
+            Text(dollars).font(font).lineLimit(1).minimumScaleFactor(0.4)
             Text(cents).font(font).scaleEffect(0.45, anchor: .bottomLeading).opacity(0.7).fixedSize()
         }
         .monospacedDigit()

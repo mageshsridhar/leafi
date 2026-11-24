@@ -23,8 +23,9 @@ struct CardFace: View {
                 Spacer()
                 if showsSpending {
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(MoneyFormat.amount(spent)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Text("spent in \(monthName)").font(.caption2).opacity(0.65)
+                    let caption = SpendText.cardCaption(spent, month: monthName)
+                    Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    Text(caption.1).font(.caption2).opacity(0.65)
                 }
                 }
             }
