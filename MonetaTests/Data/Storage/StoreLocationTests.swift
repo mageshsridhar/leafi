@@ -18,15 +18,18 @@ struct StoreLocationTests {
     @Test func openingCreatesAProtectedFolderExcludedFromBackup() throws {
         let base = tempBase()
         defer { try? FileManager.default.removeItem(at: base) }
-        let container = try StoreLocation.openContainer(for: .sandbox, in: base)
+        let protector = RecordingProtector()
+        let container = try StoreLocation.openContainer(for: .sandbox, in: base, protector: protector)
         container.mainContext.insert(PlaidItemRecord(itemID: "i", institutionID: "x", institutionName: "Bank"))
         try container.mainContext.save()
 
         let folder = StoreLocation.storeURL(for: .sandbox, in: base).deletingLastPathComponent()
         let values = try folder.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == true)
-        let protection = try FileManager.default.attributesOfItem(atPath: folder.path())[.protectionKey] as? FileProtectionType
-        #expect(protection == .complete)
+        // The Simulator doesn't enforce file protection, so check what was requested.
+        let protected = Set(protector.urls.map(\.lastPathComponent))
+        #expect(protected.contains("sandbox"))
+        #expect(protected.contains("Moneta.store"))
     }
 
     @Test func storesForDifferentModesDoNotMix() throws {
@@ -38,4 +41,9 @@ struct StoreLocationTests {
         let production = try StoreLocation.openContainer(for: .production, in: base)
         #expect(try production.mainContext.fetch(FetchDescriptor<PlaidItemRecord>()).isEmpty)
     }
+}
+
+private final class RecordingProtector: FileProtecting, @unchecked Sendable {
+    var urls: [URL] = []
+    func protect(_ url: URL) throws { urls.append(url) }
 }
