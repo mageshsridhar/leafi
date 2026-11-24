@@ -4,6 +4,7 @@ import SwiftData
 enum LedgerError: Error, Equatable {
     case budgetExists
     case budgetNotFound
+    case invalidManualEntry
 }
 
 /// Saves the user's edits. Only user records are written, never synced Plaid records (E-12).

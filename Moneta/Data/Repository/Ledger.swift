@@ -18,20 +18,35 @@ struct Ledger {
                 isPending: r.isPending, isExcludedFromBudgets: edit?.isExcluded ?? false, note: edit?.note,
                 logoURL: r.logoURL.flatMap(URL.init(string:)),
                 time: TransactionDateLine.parse(r.authorizedDatetime ?? r.datetime))
+        } + manualTransactions(edits: edits)
+    }
+
+    private func manualTransactions(edits: [String: TransactionEditRecord]) throws -> [CardTransaction] {
+        try context.fetch(FetchDescriptor<ManualTransactionRecord>()).compactMap { r in
+            guard let date = LocalDate(r.date) else { return nil }
+            let edit = edits[r.transactionID]
+            var t = CardTransaction(id: r.transactionID, accountID: r.accountID, amount: r.amount, date: date,
+                                    merchantName: r.merchantName, category: CategoryID(rawValue: edit?.categoryOverride ?? r.categoryPrimary),
+                                    isExcludedFromBudgets: edit?.isExcluded ?? false, note: edit?.note)
+            t.isManual = true
+            return t
         }
     }
 
     func cards() throws -> [Card] {
         let items = try byKey(PlaidItemRecord.self, \.itemID)
         let settings = try byKey(CardSettingsRecord.self, \.accountID)
-        return try context.fetch(FetchDescriptor<AccountRecord>()).map { a in
+        return try (context.fetch(FetchDescriptor<AccountRecord>()).map { a in
             let item = items[a.itemID], s = settings[a.accountID]
             return Card(id: a.accountID, itemID: a.itemID, name: s?.nickname ?? a.name,
                         bankName: item?.institutionName ?? "", mask: a.mask,
                         colorHex: s?.colorHex ?? item?.primaryColorHex ?? CardColor.fallback(for: a.accountID),
                         countsTowardBudgets: s?.countsTowardBudgets ?? true,
                         needsAttention: item?.needsAttention ?? false, sortOrder: s?.sortOrder ?? 0)
-        }
+        } + context.fetch(FetchDescriptor<ManualCardRecord>()).map { m in
+            Card(id: m.cardID, itemID: "manual", name: m.name, bankName: "Manual", mask: m.mask, colorHex: m.colorHex,
+                 countsTowardBudgets: true, needsAttention: false, sortOrder: m.sortOrder, isManual: true)
+        })
         .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
     }
 

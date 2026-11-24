@@ -16,6 +16,8 @@ struct CardTransaction: Identifiable, Hashable, Sendable {
     var logoURL: URL?
     /// Time of day when the bank provides it.
     var time: Date?
+    /// Entered by hand rather than synced from Plaid.
+    var isManual = false
 
     init(id: String, accountID: String, amount: Decimal, date: LocalDate, authorizedDate: LocalDate? = nil,
          merchantName: String, category: CategoryID, isPending: Bool = false,

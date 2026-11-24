@@ -2,25 +2,27 @@ import Foundation
 import SwiftData
 
 // The app always uses the latest schema version's models through these names.
-typealias PlaidItemRecord = SchemaV2.PlaidItemRecord
-typealias AccountRecord = SchemaV2.AccountRecord
-typealias TransactionRecord = SchemaV2.TransactionRecord
-typealias RecurringStreamRecord = SchemaV2.RecurringStreamRecord
-typealias CardSettingsRecord = SchemaV2.CardSettingsRecord
-typealias TransactionEditRecord = SchemaV2.TransactionEditRecord
-typealias BudgetRecord = SchemaV2.BudgetRecord
-typealias BudgetChangeRecord = SchemaV2.BudgetChangeRecord
-typealias RecurringEditRecord = SchemaV2.RecurringEditRecord
+typealias PlaidItemRecord = SchemaV3.PlaidItemRecord
+typealias AccountRecord = SchemaV3.AccountRecord
+typealias TransactionRecord = SchemaV3.TransactionRecord
+typealias RecurringStreamRecord = SchemaV3.RecurringStreamRecord
+typealias CardSettingsRecord = SchemaV3.CardSettingsRecord
+typealias TransactionEditRecord = SchemaV3.TransactionEditRecord
+typealias BudgetRecord = SchemaV3.BudgetRecord
+typealias BudgetChangeRecord = SchemaV3.BudgetChangeRecord
+typealias RecurringEditRecord = SchemaV3.RecurringEditRecord
+typealias ManualCardRecord = SchemaV3.ManualCardRecord
+typealias ManualTransactionRecord = SchemaV3.ManualTransactionRecord
 
 /// Ordered list of schema versions and how to move between them (E-10).
 enum MonetaMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV2.self] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV3.self] }
     static var stages: [MigrationStage] { [] }
 }
 
 /// Creates model containers for the current schema.
 enum MonetaStore {
-    static var currentSchema: Schema { Schema(versionedSchema: SchemaV2.self) }
+    static var currentSchema: Schema { Schema(versionedSchema: SchemaV3.self) }
 
     static func container(at url: URL) throws -> ModelContainer {
         let config = ModelConfiguration(schema: currentSchema, url: url)
