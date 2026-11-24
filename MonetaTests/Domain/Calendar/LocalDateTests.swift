@@ -20,7 +20,7 @@ struct LocalDateTests {
     }
 
     @Test func knowsItsMonth() {
-        #expect(LocalDate("2026-11-23")!.month == MonthKey(year: 2026, month: 11))
+        #expect(LocalDate("2026-11-23")!.monthKey == MonthKey(year: 2026, month: 11))
     }
 
     @Test func todayUsesCalendarTimeZone() {
