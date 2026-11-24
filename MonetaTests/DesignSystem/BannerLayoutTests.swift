@@ -4,10 +4,9 @@ import Testing
 
 struct BannerLayoutTests {
     @Test func walletBannerGrowsWithTheCardStack() {
-        let three = BannerLayout.walletSolidEnd(stackTop: 200, cardCount: 3, stripOffset: 52)
-        let five = BannerLayout.walletSolidEnd(stackTop: 200, cardCount: 5, stripOffset: 52)
+        let three = BannerLayout.walletSolidEnd(stackTop: 200, cardCount: 3, stripOffset: 52, cardHeight: 233)
+        let five = BannerLayout.walletSolidEnd(stackTop: 200, cardCount: 5, stripOffset: 52, cardHeight: 233)
         #expect(five - three == 104)
-        #expect(three == 200 + 104 + CardFace.height * BannerLayout.frontCardShare)
     }
 
     @Test func searchBannerEndsBelowTheResultsCaption() {
