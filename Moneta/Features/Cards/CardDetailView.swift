@@ -26,6 +26,7 @@ struct CardDetailView: View {
                     let face = CardFace(card: card, bankLogo: bankItem(card)?.logoPNG, spent: model.spentThisMonth, monthName: today.monthKey.shortName)
                     if let hero {
                         face.matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace)
+                            .transition(.identity)
                     } else {
                         face
                     }

@@ -12,6 +12,9 @@ struct WalletView: View {
     @State private var cardWidth: CGFloat = 370
     @State private var addingCard = false
     @State private var selectedCardID: String?
+    /// Stays set until the other cards have stepped back in after a card returns to the stack.
+    @State private var focusedCardID: String?
+    @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
     /// Screen positions of the scrolling filter pills and the pinned bar's pills.
@@ -33,7 +36,7 @@ struct WalletView: View {
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12)).padding(.top, 12)
                 }
                 if let notice = NeedsAttention(cards: wallet.cards) {
-                    NeedsAttentionNotice(notice: notice) { withAnimation(WalletHero.animation) { selectedCardID = notice.firstCard.id } }
+                    NeedsAttentionNotice(notice: notice) { open(notice.firstCard.id) }
                 }
                 if wallet.cards.isEmpty && !loading {
                     emptyState
@@ -73,7 +76,11 @@ struct WalletView: View {
                     ZStack {
                         Theme.background.ignoresSafeArea().transition(.opacity)
                         CardDetailView(cardID: id, hero: .init(namespace: hero) {
+                            // The card flies home first; the others step back in once it has landed.
                             withAnimation(WalletHero.animation) { selectedCardID = nil }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
+                                withAnimation(.easeOut(duration: 0.22)) { focusedCardID = nil }
+                            }
                         })
                         .transition(.identity)
                     }
@@ -91,6 +98,13 @@ struct WalletView: View {
 
     private var searchAnimation: Animation { WalletHero.animation }
 
+    private func open(_ cardID: String) {
+        withAnimation(WalletHero.animation) {
+            focusedCardID = cardID
+            selectedCardID = cardID
+        }
+    }
+
     private var cardHeight: CGFloat { CardFace.height(forWidth: cardWidth) }
 
     /// The glow reaches into the front card, so it grows with the stack.
@@ -107,7 +121,14 @@ struct WalletView: View {
         w.filter = .all
         let count = w.dayGroups.reduce(0) { $0 + $1.transactions.count }
         return ZStack(alignment: .top) {
-            ZStack { Theme.background; AmbientGlow(health: w.health).opacity(0.6) }
+            Theme.background
+                .overlay(alignment: .top) {
+                    // Glow only behind the search bar, then fading into the background.
+                    AmbientGlow(health: w.health)
+                        .frame(height: searchHeaderHeight + 70)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                }
                 .ignoresSafeArea()
                 .transition(.opacity)
             VStack(alignment: .leading, spacing: 0) {
@@ -118,6 +139,7 @@ struct WalletView: View {
                         .transition(.opacity)
                 }
                 .padding(.horizontal, Theme.gutter).padding(.top, 8).padding(.bottom, 12)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { searchHeaderHeight = $0 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) { if !search.isEmpty { list(w) } }
                         .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
@@ -141,7 +163,8 @@ struct WalletView: View {
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow(font: .largeTitle.bold()).padding(.top, 8)
-            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
+            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals,
+                              curve: w.spendingCurve, health: w.health)
         }
     }
 
@@ -204,15 +227,22 @@ struct WalletView: View {
         let offset = WalletModel.stackOffset(cardCount: w.cards.count, base: stripHeight)
         return ZStack(alignment: .top) {
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
-                Button { withAnimation(WalletHero.animation) { selectedCardID = card.id } } label: {
+                let stepAside = focusedCardID != nil && focusedCardID != card.id
+                Button { open(card.id) } label: {
                     if selectedCardID == card.id {
                         Color.clear.frame(height: cardHeight)   // the card is flying in the detail layer
                     } else {
                         CardFace(card: card, bankLogo: logo(for: card), spent: w.spent(on: card.id), monthName: w.today.monthKey.shortName)
                             .matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero)
+                            // Swap instantly with the flying copy: no cross-fade, so no flicker.
+                            .transition(.identity)
                     }
                 }
                 .buttonStyle(.plain)
+                // Like Apple Wallet, the other cards step aside while one is open, so the returning
+                // card isn't suddenly covered by the cards in front of it.
+                .opacity(stepAside ? 0 : 1)
+                .offset(y: stepAside ? 40 : 0)
                 .offset(y: CGFloat(index) * offset)
             }
         }

@@ -84,3 +84,29 @@ struct WalletModel {
 
     func card(for transaction: CardTransaction) -> Card? { cards.first { $0.id == transaction.accountID } }
 }
+
+/// Running wallet spending by day, for the summary tile's graph.
+struct SpendingCurve {
+    struct Point: Hashable { let day: Int; let total: Decimal }
+    /// Day 1 through today.
+    let thisMonth: [Point]
+    /// Every day of last month, for comparison.
+    let lastMonth: [Point]
+    let daysInMonth: Int
+}
+
+extension WalletModel {
+    var spendingCurve: SpendingCurve {
+        let month = today.monthKey
+        func points(in m: MonthKey, through lastDay: Int) -> [SpendingCurve.Point] {
+            let inMonth = transactions.filter { $0.effectiveDate.monthKey == m && !CategoryID.nonSpending.contains($0.category) }
+            var byDay: [Int: Decimal] = [:]
+            for t in inMonth { byDay[t.effectiveDate.day, default: 0] += t.amount }
+            var running: Decimal = 0
+            return (1...lastDay).map { day in running += byDay[day] ?? 0; return .init(day: day, total: running) }
+        }
+        return SpendingCurve(thisMonth: points(in: month, through: today.day),
+                             lastMonth: points(in: month.previous, through: month.previous.numberOfDays),
+                             daysInMonth: month.numberOfDays)
+    }
+}
