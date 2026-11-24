@@ -27,7 +27,11 @@ struct WalletView: View {
                 } else {
                     stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
                     pills(wallet).padding(.top, 14)
-                    list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                    if filter == .recurring {
+                        comingUp(wallet)
+                    } else {
+                        list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                    }
                 }
             }
             .refreshable { await app.refresh() }
@@ -35,6 +39,7 @@ struct WalletView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
+            .navigationDestination(for: RecurringRoute.self) { _ in RecurringView() }
         }
     }
 
@@ -107,6 +112,25 @@ struct WalletView: View {
                 ForEach(group.transactions) { t in
                     NavigationLink(value: t) { TransactionRow(transaction: t, card: w.card(for: t)) }.buttonStyle(.plain)
                 }
+            }
+        }
+    }
+
+    // W-6
+    @ViewBuilder private func comingUp(_ w: WalletModel) -> some View {
+        let streams = (try? app.ledger.recurringStreams()) ?? []
+        HStack {
+            Text("Coming up").font(.subheadline.weight(.semibold))
+            Spacer()
+            NavigationLink("All recurring ›", value: RecurringRoute()).font(.subheadline.weight(.medium)).tint(Theme.accent)
+        }
+        .padding(.horizontal, 4).padding(.top, 16).padding(.bottom, 6)
+        let next = Upcoming.next(3, from: streams, today: w.today)
+        if next.isEmpty {
+            Text("No upcoming bills.").foregroundStyle(Theme.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 20)
+        } else {
+            RowGroup {
+                ForEach(next) { s in StreamRow(stream: s, card: w.cards.first { $0.id == s.accountID }, date: s.predictedNextDate).padding(.vertical, 6) }
             }
         }
     }

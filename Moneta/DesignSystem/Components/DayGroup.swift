@@ -1,6 +1,7 @@
 import Foundation
 
 /// Transactions for one day, newest days first, with the day's net total (W-5).
+/// Within a day: pending first, then by merchant, so the order is stable.
 struct DayGroup: Identifiable, Hashable {
     let day: LocalDate
     let transactions: [CardTransaction]
@@ -10,7 +11,7 @@ struct DayGroup: Identifiable, Hashable {
 
     static func group(_ transactions: [CardTransaction]) -> [DayGroup] {
         Dictionary(grouping: transactions, by: \.date)
-            .map { DayGroup(day: $0.key, transactions: $0.value) }
+            .map { DayGroup(day: $0.key, transactions: $0.value.sorted { ($0.isPending ? 0 : 1, $0.merchantName, $0.id) < ($1.isPending ? 0 : 1, $1.merchantName, $1.id) }) }
             .sorted { $0.day > $1.day }
     }
 

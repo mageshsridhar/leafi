@@ -79,6 +79,13 @@ final class AppModel {
         lastSynced = .now
     }
 
+    /// S-4: opening Recurring refreshes streams when they're more than 12 hours old.
+    func refreshRecurringIfStale() async {
+        guard let plaid = await dataSource() else { return }
+        _ = await SyncEngine(context: context, plaid: plaid, secrets: secrets).syncRecurring()
+        revision += 1
+    }
+
     /// S-5.
     func checkBanksNow() async {
         guard let plaid = await dataSource() else { return }
