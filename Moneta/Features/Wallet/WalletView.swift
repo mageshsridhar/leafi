@@ -23,6 +23,9 @@ struct WalletView: View {
                         .font(.footnote).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12)).padding(.top, 12)
                 }
+                if let notice = NeedsAttention(cards: wallet.cards) {
+                    NeedsAttentionNotice(notice: notice)
+                }
                 if wallet.cards.isEmpty && !loading {
                     emptyState
                 } else {
