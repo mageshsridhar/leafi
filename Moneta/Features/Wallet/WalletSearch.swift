@@ -12,6 +12,8 @@ enum WalletSearch {
 
 struct WalletSearchBar: View {
     @Binding var text: String
+    /// Shared with the Search button so the circle morphs into this field.
+    let namespace: Namespace.ID
     let onCancel: () -> Void
     @FocusState private var focused: Bool
 
@@ -32,13 +34,20 @@ struct WalletSearchBar: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Theme.surface, in: Capsule())
+            .background { Capsule().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: namespace) }
             Button("Cancel", action: onCancel).font(.body.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 44)
         }
         .task {
             // Let the header settle before the keyboard rises, so the two animations don't fight.
-            try? await Task.sleep(for: .milliseconds(250))
+            try? await Task.sleep(for: .milliseconds(300))
             focused = true
         }
     }
+}
+
+/// IDs and timing for the Wallet's matched-geometry transitions.
+enum WalletHero {
+    static let searchID = "search"
+    static func cardID(_ id: String) -> String { "card-\(id)" }
+    static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
 }
