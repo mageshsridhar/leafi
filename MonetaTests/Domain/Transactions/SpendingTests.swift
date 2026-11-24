@@ -16,8 +16,8 @@ struct SpendingTests {
     // MARK: BR-1 wallet total
 
     @Test func walletTotalSumsOutflowsInTheMonth() {
-        let t = [txn(64.21), txn(6.50), txn(48.10, .transportation)]
-        #expect(Spending.walletTotal(t, in: nov) == 118.81)
+        let t = [txn(dec("64.21")), txn(dec("6.50")), txn(dec("48.10"), .transportation)]
+        #expect(Spending.walletTotal(t, in: nov) == dec("118.81"))
     }
 
     @Test func walletTotalSubtractsRefunds() {
@@ -45,9 +45,9 @@ struct SpendingTests {
     // MARK: BR-2 budgeted spending
 
     @Test func budgetedSpendingGroupsByBudgetedCategory() {
-        let t = [txn(64.21, .foodAndDrink), txn(6.50, .foodAndDrink), txn(48.10, .transportation), txn(1850, .rentAndUtilities)]
+        let t = [txn(dec("64.21"), .foodAndDrink), txn(dec("6.50"), .foodAndDrink), txn(dec("48.10"), .transportation), txn(1850, .rentAndUtilities)]
         let result = Spending.budgeted(t, in: nov, budgetedCategories: [.foodAndDrink, .transportation], excludedAccounts: [])
-        #expect(result == [.foodAndDrink: 70.71, .transportation: 48.10])
+        #expect(result == [.foodAndDrink: dec("70.71"), .transportation: dec("48.10")])
     }
 
     @Test func budgetedSpendingSkipsExcludedTransactionsAndCards() {
