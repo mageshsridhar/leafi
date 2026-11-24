@@ -131,7 +131,10 @@ struct EditBudgetSheet: View {
                     .disabled(NewBudgetForm.amount(from: amountText) == nil)
                 }
             }
-            .alert("Delete the \(category.displayName) budget?", isPresented: $confirmingDelete) {
+            .background {
+                // Alert buttons take their color from the presenting view: keep Cancel neutral (destructive stays red).
+                Color.clear
+                    .alert("Delete the \(category.displayName) budget?", isPresented: $confirmingDelete) {
                 Button("Delete budget", role: .destructive) {
                     try? app.ledger.deleteBudget(category)
                     app.didEdit()
@@ -140,6 +143,8 @@ struct EditBudgetSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("Its history and rollover go too. Transactions aren't affected.") }
+                    .tint(.primary)
+            }
             .onAppear { amountText = NSDecimalNumber(decimal: currentAmount).stringValue }
         }
     }
