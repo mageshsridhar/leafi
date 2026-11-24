@@ -9,7 +9,7 @@ struct WalletView: View {
     @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
     /// Measured top of the card stack and bottom of the search bar, in BannerScreen's space.
     @State private var stackTop: CGFloat = 200
-    @State private var searchBarBottom: CGFloat = 70
+    @State private var searchCaptionBottom: CGFloat = 110
     var onAddAccount: () -> Void = {}
     var onOpenSettings: () -> Void = {}
 
@@ -35,6 +35,7 @@ struct WalletView: View {
                     let count = wallet.dayGroups.reduce(0) { $0 + $1.transactions.count }
                     Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
                         .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.9)).padding(.top, 14)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).maxY } action: { searchCaptionBottom = $0 }
                     if !search.isEmpty { list(wallet) }
                 } else {
                     stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
@@ -57,7 +58,7 @@ struct WalletView: View {
 
     /// The banner reaches into the front card (so it grows with the stack), or only to the search bar.
     private func bannerEnd(_ w: WalletModel) -> CGFloat {
-        if isSearching { return BannerLayout.searchSolidEnd(searchBarBottom: searchBarBottom) }
+        if isSearching { return BannerLayout.searchSolidEnd(captionBottom: searchCaptionBottom) }
         let count = max(w.cards.count, 1)
         return BannerLayout.walletSolidEnd(stackTop: stackTop, cardCount: count, stripOffset: WalletModel.stackOffset(cardCount: count, base: stripHeight))
     }
@@ -73,26 +74,27 @@ struct WalletView: View {
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if isSearching {
-                WalletSearchBar(text: $search) { search = ""; isSearching = false }.padding(.top, 8)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).maxY } action: { searchBarBottom = $0 }
+                WalletSearchBar(text: $search) { withAnimation(.smooth(duration: 0.45)) { search = ""; isSearching = false } }.padding(.top, 8)
             } else {
             HStack {
                 Text(AppInfo.displayName).font(.largeTitle.bold())
                 Spacer()
                 HStack(spacing: -4) {   // 44 pt tap areas around 32 pt circles: 8 pt visible gaps
-                BannerButton(systemImage: "magnifyingglass", label: "Search") { isSearching = true }
+                BannerButton(systemImage: "magnifyingglass", label: "Search") { withAnimation(.smooth(duration: 0.45)) { isSearching = true } }
                 BannerButton(systemImage: "plus", label: "Add an account", action: onAddAccount)
-                BannerButton(systemImage: nil, text: "MS", label: "Settings", action: onOpenSettings)
+                BannerButton(systemImage: "gearshape", label: "Settings", action: onOpenSettings)
                 }
                 .padding(.trailing, -6)
             }
             .padding(.top, 8)
             }
-            let spend = SpendText.summary(w.walletTotal, month: w.today.monthKey.name)
-            (Text(spend.0).fontWeight(.semibold) + Text(spend.1))
-                .font(.subheadline).opacity(0.9)
-            if !w.plans.isEmpty {
-                GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
+            if !isSearching {
+                let spend = SpendText.summary(w.walletTotal, month: w.today.monthKey.name)
+                (Text(spend.0).fontWeight(.semibold) + Text(spend.1))
+                    .font(.subheadline).opacity(0.9)
+                if !w.plans.isEmpty {
+                    GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
+                }
             }
         }
     }

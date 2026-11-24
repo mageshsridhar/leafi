@@ -146,7 +146,7 @@ struct StreamRow: View {
             }
             MerchantLogo(name: stream.merchantName, logoURL: stream.logoURL, category: stream.category, cardColorHex: card?.colorHex)
             VStack(alignment: .leading, spacing: 2) {
-                Text(stream.merchantName).font(.body.weight(.semibold))
+                Text(stream.merchantName).font(.subheadline.weight(.semibold))
                 if let increase = stream.priceIncrease {
                     Text("↑ \(MoneyFormat.amount(increase)) more").font(.footnote.weight(.semibold)).foregroundStyle(.primary)
                 } else {
@@ -155,7 +155,7 @@ struct StreamRow: View {
             }
             Spacer()
             Text(MoneyFormat.amount(stream.lastAmount < 0 ? -stream.lastAmount : stream.lastAmount))
-                .font(.body.weight(.semibold)).monospacedDigit()
+                .font(.subheadline.weight(.medium)).monospacedDigit()
                 .foregroundStyle(stream.direction == .inflow ? Theme.positive : .primary)
         }
         .padding(.vertical, 4)

@@ -86,16 +86,23 @@ struct BannerScreen<Header: View, Content: View>: View {
             .padding(.bottom, 24)
             .coordinateSpace(.named(Self.space))
             .background(alignment: .top) {
+                let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
                 GradientBanner(health: health)
-                    .frame(height: Self.overscroll + bannerHeight + fade)
-                    .mask {
-                        LinearGradient(stops: BannerLayout.fadeStops(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
-                            .map { .init(color: .black.opacity($0.opacity), location: $0.location) },
-                                       startPoint: .top, endPoint: .bottom)
+                    .frame(height: mask.solid + mask.fade)
+                    .mask(alignment: .top) {
+                        // A solid block plus a fixed fade strip: height changes just move frames,
+                        // so they animate smoothly.
+                        VStack(spacing: 0) {
+                            Rectangle().frame(height: mask.solid)
+                            LinearGradient(stops: BannerLayout.fadeStops.map { .init(color: .black.opacity($0.opacity), location: $0.location) },
+                                           startPoint: .top, endPoint: .bottom)
+                                .frame(height: mask.fade)
+                        }
                     }
                     .padding(.horizontal, -Theme.gutter)
                     .offset(y: -Self.overscroll)
-                    .animation(.easeInOut(duration: 0.3), value: bannerHeight)
+                    .animation(.smooth(duration: 0.45), value: bannerHeight)
+                    .animation(.smooth(duration: 0.45), value: fade)
             }
         }
         .background(Theme.background)

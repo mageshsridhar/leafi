@@ -42,7 +42,8 @@ struct GradientBanner: View {
 
     var body: some View {
         let animate = !reduceMotion && isVisible && scenePhase == .active
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !animate)) { context in
+        // Full display rate (up to 120 Hz) so the drift is smooth.
+        TimelineView(.animation(paused: !animate)) { context in
             MeshGradient(width: 3, height: 3,
                          points: BannerMesh.points(at: animate ? context.date.timeIntervalSinceReferenceDate : nil),
                          colors: BannerPalette.colors(for: health))
