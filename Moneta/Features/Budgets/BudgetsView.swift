@@ -55,11 +55,11 @@ struct BudgetsView: View {
             HStack {
                 Text("Budgets").font(.largeTitle.bold())
                 Spacer()
-                HStack(spacing: 14) {
-                    Button { month = month.previous } label: { Image(systemName: "chevron.left") }
+                HStack(spacing: 0) {
+                    Button { month = month.previous } label: { Image(systemName: "chevron.left").frame(width: TouchTarget.minimum, height: TouchTarget.minimum).contentShape(Rectangle()) }
                         .disabled(!MonthSwitcher.canGoBack(from: month, earliest: earliest)).accessibilityLabel("Previous month")
                     Text(month.shortName).font(.subheadline.weight(.medium))
-                    Button { month = month.next } label: { Image(systemName: "chevron.right") }
+                    Button { month = month.next } label: { Image(systemName: "chevron.right").frame(width: TouchTarget.minimum, height: TouchTarget.minimum).contentShape(Rectangle()) }
                         .disabled(!MonthSwitcher.canGoForward(from: month, current: today.monthKey)).accessibilityLabel("Next month")
                 }
                 .tint(.white)
