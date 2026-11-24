@@ -54,6 +54,6 @@ struct AnalyticsModelTests {
         let six = model.sixMonths
         #expect(six.months.count == 6)
         #expect(six.months.last == 2030)
-        #expect(six.average == (200 + 0 + 0 + 0 + 400 + 2030) / 6)
+        #expect(six.average == Decimal(200 + 400 + 2030) / 6)
     }
 }
