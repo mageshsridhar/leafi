@@ -35,15 +35,8 @@ struct WalletModel {
     var walletTotal: Decimal { Spending.walletTotal(transactions, in: month) }
 
     var budgetTotals: BudgetTotals {
-        let excluded = Set(cards.filter { !$0.countsTowardBudgets }.map(\.id))
-        let statuses = plans.compactMap { plan -> BudgetStatus? in
-            var spent: [MonthKey: Decimal] = [:]
-            for m in MonthKey.range(from: plan.startMonth, through: month) {
-                spent[m] = Spending.budgeted(transactions, in: m, budgetedCategories: [plan.category], excludedAccounts: excluded)[plan.category] ?? 0
-            }
-            return BudgetCalculator.status(for: plan, in: month, spentByMonth: spent, today: today)
-        }
-        return BudgetCalculator.overall(statuses)
+        BudgetBook(plans: plans, transactions: transactions, excludedAccounts: Set(cards.filter { !$0.countsTowardBudgets }.map(\.id)), today: today)
+            .totals(in: month)
     }
     var budgetsLeft: Decimal { budgetTotals.left }
     var health: BudgetHealth { budgetTotals.health }

@@ -34,7 +34,7 @@ struct WalletView: View {
             .searchable(text: $search, isPresented: $isSearching, placement: .navigationBarDrawer, prompt: "Merchant, amount or note")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Card.self) { card in Text(card.name) /* Card detail: next PR */ }
-            .navigationDestination(for: CardTransaction.self) { t in Text(t.merchantName) /* Transaction detail: later PR */ }
+            .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
         }
     }
 
