@@ -9,6 +9,25 @@ struct DesignGallery: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Text("Rows").font(.title2.bold())
+                HStack { FilterPill(title: "All", isSelected: true) {}; FilterPill(title: "↻ Recurring", isSelected: false) {}; FilterPill(title: "Food & Drink", isSelected: false) {} }
+                ForEach(DayGroup.group(SampleData.transactions).prefix(2)) { group in
+                    SectionHeader(title: DayGroup.label(for: group.day, today: LocalDate("2026-11-23")!), trailing: MoneyFormat.transaction(group.net))
+                    RowGroup {
+                        ForEach(group.transactions) { t in TransactionRow(transaction: t, card: SampleData.cards.first { $0.id == t.accountID }) }
+                    }
+                }
+                Text("Loading").font(.title2.bold())
+                RowGroup {
+                    ForEach(SampleData.transactions.prefix(2)) { t in TransactionRow(transaction: t, card: nil) }
+                }
+                .skeleton(true)
+                HStack(spacing: 10) {
+                    WidgetTile(title: "This week") { Text("$441").font(.title2.bold()) }
+                    WidgetTile(title: "Top category", dot: Theme.color(for: .foodAndDrink)) {
+                        ProgressBar(fraction: 0.77, pace: 0.77, color: Theme.color(for: .foodAndDrink))
+                    }
+                }
                 Text("Banner").font(.title2.bold())
                 ForEach([BudgetHealth.onTrack, .spendingFast, .over], id: \.self) { health in
                     ZStack(alignment: .bottomLeading) {

@@ -20,7 +20,7 @@ struct DayGroupingTests {
     @Test func labelsRecentDaysByName() {
         #expect(DayGroup.label(for: today, today: today) == "Today")
         #expect(DayGroup.label(for: LocalDate("2026-11-22")!, today: today) == "Yesterday")
-        #expect(DayGroup.label(for: LocalDate("2026-11-21")!, today: today) == "Friday, Nov 21")
+        #expect(DayGroup.label(for: LocalDate("2026-11-21")!, today: today) == "Saturday, Nov 21")
         #expect(DayGroup.label(for: LocalDate("2025-12-31")!, today: today) == "Wednesday, Dec 31, 2025")
     }
 

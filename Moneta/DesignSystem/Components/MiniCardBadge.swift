@@ -32,20 +32,23 @@ struct MerchantLogo: View {
     var category: CategoryID = .other
     var size: CGFloat = 36
     var cardColorHex: String?
+    @Environment(\.redactionReasons) private var redaction
 
     var body: some View {
         logo
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.28))
             .overlay(alignment: .bottomTrailing) {
-                if let cardColorHex {
+                if let cardColorHex, !redaction.contains(.placeholder) {
                     MiniCardBadge(colorHex: cardColorHex, width: size > 50 ? 32 : 22).offset(x: 6, y: 4)
                 }
             }
     }
 
     @ViewBuilder private var logo: some View {
-        if let logoURL {
+        if redaction.contains(.placeholder) {
+            Theme.track
+        } else if let logoURL {
             AsyncImage(url: logoURL) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { initial }
             }
