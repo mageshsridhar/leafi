@@ -25,6 +25,11 @@ struct WalletView: View {
                 }
                 if wallet.cards.isEmpty && !loading {
                     emptyState
+                } else if !WalletSearch.showsCards(query: search, isSearching: isSearching) {
+                    let count = wallet.dayGroups.reduce(0) { $0 + $1.transactions.count }
+                    Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
+                        .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.9)).padding(.top, 14)
+                    if !search.isEmpty { list(wallet) }
                 } else {
                     stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
                     pills(wallet).padding(.top, 14)
@@ -36,7 +41,6 @@ struct WalletView: View {
                 }
             }
             .refreshable { await app.refresh() }
-            .searchable(text: $search, isPresented: $isSearching, placement: .navigationBarDrawer, prompt: "Merchant, amount or note")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
@@ -54,6 +58,9 @@ struct WalletView: View {
 
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 4) {
+            if isSearching {
+                WalletSearchBar(text: $search) { search = ""; isSearching = false }.padding(.top, 8)
+            } else {
             HStack {
                 Text("Wallet").font(.largeTitle.bold())
                 Spacer()
@@ -62,6 +69,7 @@ struct WalletView: View {
                 BannerButton(systemImage: nil, text: "MS", label: "Settings", action: onOpenSettings)
             }
             .padding(.top, 8)
+            }
             let spend = SpendText.summary(w.walletTotal, month: w.today.monthKey.name)
             (Text(spend.0).fontWeight(.semibold) + Text(spend.1))
                 .font(.subheadline).opacity(0.9)
@@ -106,7 +114,9 @@ struct WalletView: View {
     @ViewBuilder private func list(_ w: WalletModel) -> some View {
         let groups = w.dayGroups
         if groups.isEmpty {
-            Text(search.isEmpty ? "No transactions yet." : "No matches.").foregroundStyle(Theme.secondaryText).padding(.top, 24).frame(maxWidth: .infinity)
+            Text(search.isEmpty ? "No transactions yet." : "Nothing matches “\(search)”.").foregroundStyle(Theme.secondaryText)
+                .frame(maxWidth: .infinity).padding(.vertical, 24)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius)).padding(.top, 10)
         }
         ForEach(groups) { group in
             SectionHeader(title: DayGroup.label(for: group.day, today: w.today), trailing: MoneyFormat.transaction(group.net))
