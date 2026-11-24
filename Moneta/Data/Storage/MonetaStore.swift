@@ -6,6 +6,11 @@ typealias PlaidItemRecord = SchemaV1.PlaidItemRecord
 typealias AccountRecord = SchemaV1.AccountRecord
 typealias TransactionRecord = SchemaV1.TransactionRecord
 typealias RecurringStreamRecord = SchemaV1.RecurringStreamRecord
+typealias CardSettingsRecord = SchemaV1.CardSettingsRecord
+typealias TransactionEditRecord = SchemaV1.TransactionEditRecord
+typealias BudgetRecord = SchemaV1.BudgetRecord
+typealias BudgetChangeRecord = SchemaV1.BudgetChangeRecord
+typealias RecurringEditRecord = SchemaV1.RecurringEditRecord
 
 /// Ordered list of schema versions and how to move between them (E-10).
 enum MonetaMigrationPlan: SchemaMigrationPlan {
