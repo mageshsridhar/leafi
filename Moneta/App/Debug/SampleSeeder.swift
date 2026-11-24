@@ -6,12 +6,15 @@ import SwiftData
 @MainActor
 enum SampleSeeder {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SampleData") }
+    /// `-NeedsAttention` also flags one bank as needing a new login, for screenshots.
+    static var flagsAttention: Bool { ProcessInfo.processInfo.arguments.contains("-NeedsAttention") }
 
     static func seed(_ context: ModelContext, today: LocalDate) throws {
         guard try context.fetchCount(FetchDescriptor<PlaidItemRecord>()) == 0 else { return }
         for card in SampleData.cards {
             let item = PlaidItemRecord(itemID: card.itemID, institutionID: card.itemID, institutionName: card.bankName)
             item.primaryColorHex = card.colorHex
+            item.needsAttention = flagsAttention && card.id == "travel"
             context.insert(item)
             context.insert(AccountRecord(accountID: card.id, itemID: card.itemID, name: card.name, mask: card.mask, type: "credit"))
             let settings = CardSettingsRecord(accountID: card.id)
