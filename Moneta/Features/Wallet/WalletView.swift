@@ -21,7 +21,7 @@ struct WalletView: View {
         let wallet = makeModel()
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
-            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: isSearching ? BannerLayout.searchFade : BannerLayout.defaultFade) {
+            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: isSearching ? BannerLayout.searchFade : BannerLayout.defaultFade, ambient: true) {
                 header(wallet).skeleton(loading)
             } content: {
                 if let message = app.syncMessage {
@@ -37,7 +37,7 @@ struct WalletView: View {
                 } else if !WalletSearch.showsCards(query: search, isSearching: isSearching) {
                     let count = wallet.dayGroups.reduce(0) { $0 + $1.transactions.count }
                     Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
-                        .font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.9)).padding(.top, 14)
+                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).padding(.top, 14)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).maxY } action: { searchCaptionBottom = $0 }
                     if !search.isEmpty { list(wallet) }
                 } else {
@@ -84,12 +84,12 @@ struct WalletView: View {
     // MARK: Header (W-1)
 
     private func header(_ w: WalletModel) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 12) {
             if isSearching {
                 WalletSearchBar(text: $search) { withAnimation(.smooth(duration: 0.45)) { search = ""; isSearching = false } }.padding(.top, 8)
             } else {
                 titleRow(font: .largeTitle.bold()).padding(.top, 8)
-                totalLine(w)
+                WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
             }
         }
     }
@@ -99,45 +99,34 @@ struct WalletView: View {
             Text(AppInfo.displayName).font(font)
             Spacer()
             HStack(spacing: -4) {   // 44 pt tap areas around 32 pt circles: 8 pt visible gaps
-                BannerButton(systemImage: "magnifyingglass", label: "Search") { withAnimation(.smooth(duration: 0.45)) { isSearching = true } }
-                BannerButton(systemImage: "plus", label: "Add an account", action: onAddAccount)
-                BannerButton(systemImage: "gearshape", label: "Settings", action: onOpenSettings)
+                BannerButton(systemImage: "magnifyingglass", label: "Search", onLight: true) { withAnimation(.smooth(duration: 0.45)) { isSearching = true } }
+                BannerButton(systemImage: "plus", label: "Add an account", onLight: true, action: onAddAccount)
+                BannerButton(systemImage: "gearshape", label: "Settings", onLight: true, action: onOpenSettings)
             }
             .padding(.trailing, -6)
         }
     }
 
-    /// "$2,981.66 spent in November" and the budgets pill on one line (stacked if text is large).
-    private func totalLine(_ w: WalletModel) -> some View {
-        let spend = SpendText.summary(w.walletTotal, month: w.today.monthKey.name)
-        let total = (Text(spend.0).fontWeight(.semibold) + Text(spend.1)).font(.subheadline).opacity(0.9)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                total.fixedSize()
-                if !w.plans.isEmpty { GlassPill(text: WalletHeader.budgetPillText(left: w.budgetsLeft), compact: true).fixedSize() }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                total
-                if !w.plans.isEmpty { GlassPill(text: WalletHeader.budgetPillText(left: w.budgetsLeft)) }
-            }
-        }
-    }
-
-    /// Title, total, buttons and filter pills, pinned to the top once the pills scroll up to it.
+    /// Compact title, one-line summary and filter pills, pinned once the pills scroll up to it.
     private func pinnedBar(_ w: WalletModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             titleRow(font: .title2.bold())
-            totalLine(w)
+            if !w.plans.isEmpty {
+                Text(WalletHeader.pinnedSummary(spent: w.walletTotal, left: w.budgetsLeft))
+                    .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).monospacedDigit()
+            }
             pills(w)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pinnedPillsTop = $0 }
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, Theme.gutter)
-        .padding(.bottom, 12)
+        .padding(.bottom, 10)
         .background {
-            GradientBanner(health: w.health)
-                .ignoresSafeArea(edges: .top)
-                .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+            ZStack {
+                Rectangle().fill(.bar)
+                AmbientGlow(health: w.health).opacity(0.7)
+            }
+            .ignoresSafeArea(edges: .top)
+            .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
         }
     }
 

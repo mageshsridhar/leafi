@@ -33,7 +33,7 @@ struct WalletSearchBar: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
             .background(Theme.surface, in: Capsule())
-            Button("Cancel", action: onCancel).font(.body.weight(.medium)).foregroundStyle(.white).frame(minHeight: 44)
+            Button("Cancel", action: onCancel).font(.body.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 44)
         }
         .onAppear { focused = true }
     }

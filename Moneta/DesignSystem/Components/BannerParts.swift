@@ -48,6 +48,8 @@ struct BannerButton: View {
     let systemImage: String?
     var text: String?
     let label: String
+    /// On a plain or lightly tinted background: solid surface circle with dark icon.
+    var onLight = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -56,8 +58,8 @@ struct BannerButton: View {
             }
             .font(.footnote.weight(.semibold))
             .frame(width: Self.visualSize, height: Self.visualSize)
-            .foregroundStyle(.white)
-            .background(.white.opacity(0.22), in: Circle())
+            .foregroundStyle(onLight ? Color.primary : .white)
+            .background(onLight ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
             .frame(width: Self.hitSize, height: Self.hitSize)
             .contentShape(Rectangle())
         }
@@ -75,13 +77,15 @@ struct BannerScreen<Header: View, Content: View>: View {
     /// Where the banner stops being solid; it then fades into the background over `fade`.
     var bannerHeight: CGFloat = 300
     var fade: CGFloat = BannerLayout.defaultFade
+    /// A soft health glow with dark text (Wallet) instead of the vivid banner with white text.
+    var ambient = false
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header.foregroundStyle(.white)
+                header.foregroundStyle(ambient ? Color.primary : .white)
                 content
             }
             .padding(.horizontal, Theme.gutter)
@@ -89,7 +93,9 @@ struct BannerScreen<Header: View, Content: View>: View {
             .coordinateSpace(.named(Self.space))
             .background(alignment: .top) {
                 let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
-                GradientBanner(health: health)
+                Group {
+                    if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health) }
+                }
                     .frame(height: mask.solid + mask.fade)
                     .mask(alignment: .top) {
                         // A solid block plus a fixed fade strip: height changes just move frames,
