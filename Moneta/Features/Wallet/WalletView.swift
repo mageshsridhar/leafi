@@ -7,6 +7,9 @@ struct WalletView: View {
     @State private var search = ""
     @State private var isSearching = false
     @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
+    /// Measured top of the card stack and bottom of the search bar, in BannerScreen's space.
+    @State private var stackTop: CGFloat = 200
+    @State private var searchBarBottom: CGFloat = 70
     var onAddAccount: () -> Void = {}
     var onOpenSettings: () -> Void = {}
 
@@ -15,7 +18,7 @@ struct WalletView: View {
         let wallet = makeModel()
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
-            BannerScreen(health: wallet.health) {
+            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: isSearching ? BannerLayout.searchFade : BannerLayout.defaultFade) {
                 header(wallet).skeleton(loading)
             } content: {
                 if let message = app.syncMessage {
@@ -35,6 +38,7 @@ struct WalletView: View {
                     if !search.isEmpty { list(wallet) }
                 } else {
                     stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).minY + 16 } action: { stackTop = $0 }
                     pills(wallet).padding(.top, 14)
                     if filter == .recurring {
                         comingUp(wallet)
@@ -51,6 +55,13 @@ struct WalletView: View {
         }
     }
 
+    /// The banner reaches into the front card (so it grows with the stack), or only to the search bar.
+    private func bannerEnd(_ w: WalletModel) -> CGFloat {
+        if isSearching { return BannerLayout.searchSolidEnd(searchBarBottom: searchBarBottom) }
+        let count = max(w.cards.count, 1)
+        return BannerLayout.walletSolidEnd(stackTop: stackTop, cardCount: count, stripOffset: WalletModel.stackOffset(cardCount: count, base: stripHeight))
+    }
+
     private func makeModel() -> WalletModel {
         WalletModel(cards: (try? app.ledger.cards()) ?? [], transactions: (try? app.ledger.transactions()) ?? [],
                     plans: (try? app.ledger.budgetPlans()) ?? [], today: LocalDate(.now, calendar: .current),
@@ -63,13 +74,17 @@ struct WalletView: View {
         VStack(alignment: .leading, spacing: 4) {
             if isSearching {
                 WalletSearchBar(text: $search) { search = ""; isSearching = false }.padding(.top, 8)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).maxY } action: { searchBarBottom = $0 }
             } else {
             HStack {
-                Text("Wallet").font(.largeTitle.bold())
+                Text(AppInfo.displayName).font(.largeTitle.bold())
                 Spacer()
+                HStack(spacing: -4) {   // 44 pt tap areas around 32 pt circles: 8 pt visible gaps
                 BannerButton(systemImage: "magnifyingglass", label: "Search") { isSearching = true }
                 BannerButton(systemImage: "plus", label: "Add an account", action: onAddAccount)
                 BannerButton(systemImage: nil, text: "MS", label: "Settings", action: onOpenSettings)
+                }
+                .padding(.trailing, -6)
             }
             .padding(.top, 8)
             }
@@ -78,9 +93,6 @@ struct WalletView: View {
                 .font(.subheadline).opacity(0.9)
             if !w.plans.isEmpty {
                 GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
-            }
-            if let next = NextBill.text(from: (try? app.ledger.recurringStreams()) ?? [], today: w.today) {
-                NextBillLine(text: next)
             }
         }
     }

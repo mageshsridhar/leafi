@@ -65,8 +65,14 @@ struct BannerButton: View {
 
 /// Lays out content over a health banner at the top of a scrolling screen (V-5).
 struct BannerScreen<Header: View, Content: View>: View {
+    /// Coordinate space of the screen's content, for measuring where the banner should end.
+    static var space: String { "BannerScreen" }
+    private static var overscroll: CGFloat { 400 }
+
     let health: BudgetHealth
+    /// Where the banner stops being solid; it then fades into the background over `fade`.
     var bannerHeight: CGFloat = 300
+    var fade: CGFloat = BannerLayout.defaultFade
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
@@ -78,11 +84,18 @@ struct BannerScreen<Header: View, Content: View>: View {
             }
             .padding(.horizontal, Theme.gutter)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(Self.space))
             .background(alignment: .top) {
                 GradientBanner(health: health)
-                    .frame(height: bannerHeight + 400)
+                    .frame(height: Self.overscroll + bannerHeight + fade)
+                    .mask {
+                        LinearGradient(stops: BannerLayout.fadeStops(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
+                            .map { .init(color: .black.opacity($0.opacity), location: $0.location) },
+                                       startPoint: .top, endPoint: .bottom)
+                    }
                     .padding(.horizontal, -Theme.gutter)
-                    .offset(y: -400)
+                    .offset(y: -Self.overscroll)
+                    .animation(.easeInOut(duration: 0.3), value: bannerHeight)
             }
         }
         .background(Theme.background)

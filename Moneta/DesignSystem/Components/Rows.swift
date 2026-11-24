@@ -10,12 +10,12 @@ struct TransactionRow: View {
             MerchantLogo(name: transaction.merchantName, logoURL: transaction.logoURL,
                          category: transaction.category, cardColorHex: card?.colorHex)
             VStack(alignment: .leading, spacing: 2) {
-                Text(transaction.merchantName).font(.body.weight(.semibold)).lineLimit(1)
+                Text(transaction.merchantName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(detail).font(.footnote).foregroundStyle(Theme.secondaryText).lineLimit(1)
             }
             Spacer(minLength: 8)
             Text(MoneyFormat.transaction(transaction.amount))
-                .font(.body.weight(.medium)).monospacedDigit()
+                .font(.subheadline.weight(.medium)).monospacedDigit()
                 .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
         }
         .padding(.vertical, 10)
