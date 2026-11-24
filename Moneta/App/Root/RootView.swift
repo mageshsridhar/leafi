@@ -31,8 +31,13 @@ struct RootView: View {
     }
 
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
-        // Each tab's screen arrives in its own PR.
-        ContentUnavailableView(tab.title, systemImage: tab.symbol, description: Text("Coming in the next PR."))
-            .background(Theme.background)
+        switch tab {
+        case .wallet:
+            WalletView()
+        default:
+            // Budgets and Analytics arrive in their own PRs.
+            ContentUnavailableView(tab.title, systemImage: tab.symbol, description: Text("Coming in a later PR."))
+                .background(Theme.background)
+        }
     }
 }

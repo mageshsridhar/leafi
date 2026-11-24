@@ -51,6 +51,7 @@ enum SampleSeeder {
         add("Payroll", "-2940.00", .income, "debit", day: 21, in: month)
         add("Card Payment", "1200.00", .loanPayments, "debit", day: 12, in: month)
         add("Target", "-18.00", .generalMerchandise, "rewards", day: 16, in: month, note: "Returned lamp")
+        add("JetBlue", "120.00", .travel, "travel", day: 6, in: month, note: "Flight to Boston")
         // Last month, for rollover
         for (merchant, amount, category, day) in [("Whole Foods", "512.00", CategoryID.foodAndDrink, 10), ("Target", "240.00", .generalMerchandise, 12),
                                                   ("Shell", "192.00", .transportation, 14), ("AMC", "80.00", .entertainment, 9),
@@ -61,7 +62,7 @@ enum SampleSeeder {
         // Budgets started last month
         for (category, amount, mode) in [(CategoryID.foodAndDrink, "550", RolloverMode.rollOverAll), (.generalMerchandise, "300", .rollOverAll),
                                          (.transportation, "180", .rollOverAll), (.entertainment, "80", .dontRoll),
-                                         (.rentAndUtilities, "220", .onlySavings), (.personalCare, "50", .rollOverAll)] {
+                                         (.travel, "200", .onlySavings), (.personalCare, "50", .rollOverAll)] {
             let b = BudgetRecord(category: category.rawValue, startMonth: last.id)
             context.insert(b)
             b.changes.append(BudgetChangeRecord(month: last.id, amount: Decimal(string: amount)!, mode: mode.rawValue))

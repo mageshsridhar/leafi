@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// Home screen: cards, spending and transactions (W-1 to W-8).
+struct WalletView: View {
+    @Environment(AppModel.self) private var app
+    @State private var filter: WalletFilter = .all
+    @State private var search = ""
+    @State private var isSearching = false
+    var onAddAccount: () -> Void = {}
+    var onOpenSettings: () -> Void = {}
+
+    var body: some View {
+        let _ = app.revision
+        let wallet = makeModel()
+        let loading = app.isFirstLoad && wallet.cards.isEmpty
+        NavigationStack {
+            BannerScreen(health: wallet.health) {
+                header(wallet).skeleton(loading)
+            } content: {
+                if let message = app.syncMessage {
+                    Label(message, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12)).padding(.top, 12)
+                }
+                if wallet.cards.isEmpty && !loading {
+                    emptyState
+                } else {
+                    stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
+                    pills(wallet).padding(.top, 14)
+                    list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                }
+            }
+            .refreshable { await app.refresh() }
+            .searchable(text: $search, isPresented: $isSearching, placement: .navigationBarDrawer, prompt: "Merchant, amount or note")
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Card.self) { card in Text(card.name) /* Card detail: next PR */ }
+            .navigationDestination(for: CardTransaction.self) { t in Text(t.merchantName) /* Transaction detail: later PR */ }
+        }
+    }
+
+    private func makeModel() -> WalletModel {
+        WalletModel(cards: (try? app.ledger.cards()) ?? [], transactions: (try? app.ledger.transactions()) ?? [],
+                    plans: (try? app.ledger.budgetPlans()) ?? [], today: LocalDate(.now, calendar: .current),
+                    filter: filter, search: search)
+    }
+
+    // MARK: Header (W-1)
+
+    private func header(_ w: WalletModel) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Wallet").font(.largeTitle.bold())
+                Spacer()
+                BannerButton(systemImage: "magnifyingglass", label: "Search") { isSearching = true }
+                BannerButton(systemImage: "plus", label: "Add an account", action: onAddAccount)
+                BannerButton(systemImage: nil, text: "MS", label: "Settings", action: onOpenSettings)
+            }
+            .padding(.top, 8)
+            (Text(MoneyFormat.amount(w.walletTotal)).fontWeight(.semibold) + Text(" spent in \(w.today.monthKey.name)"))
+                .font(.subheadline).opacity(0.9)
+            if !w.plans.isEmpty {
+                GlassPill(text: "● \(MoneyFormat.amount(w.budgetsLeft, cents: false)) left in budgets · \(w.health.label)").padding(.top, 6)
+            }
+        }
+    }
+
+    // MARK: Cards (W-2, W-3)
+
+    private func stack(_ w: WalletModel) -> some View {
+        let offset = WalletModel.stackOffset(cardCount: w.cards.count)
+        return ZStack(alignment: .top) {
+            ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
+                NavigationLink(value: card) {
+                    CardFace(card: card, bankLogo: logo(for: card), spent: w.spent(on: card.id), monthName: w.today.monthKey.shortName)
+                }
+                .buttonStyle(.plain)
+                .offset(y: CGFloat(index) * offset)
+            }
+        }
+        .frame(height: WalletModel.stackHeight(cardCount: w.cards.count), alignment: .top)
+    }
+
+    private func logo(for card: Card) -> Data? {
+        let id = card.itemID
+        return try? app.context.fetch(.init(predicate: #Predicate<PlaidItemRecord> { $0.itemID == id })).first?.logoPNG
+    }
+
+    // MARK: Filters and list (W-4, W-5)
+
+    private func pills(_ w: WalletModel) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(w.filters) { f in FilterPill(title: f.title, isSelected: f == filter) { filter = f } }
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    @ViewBuilder private func list(_ w: WalletModel) -> some View {
+        let groups = w.dayGroups
+        if groups.isEmpty {
+            Text(search.isEmpty ? "No transactions yet." : "No matches.").foregroundStyle(Theme.secondaryText).padding(.top, 24).frame(maxWidth: .infinity)
+        }
+        ForEach(groups) { group in
+            SectionHeader(title: DayGroup.label(for: group.day, today: w.today), trailing: MoneyFormat.transaction(group.net))
+            RowGroup {
+                ForEach(group.transactions) { t in
+                    NavigationLink(value: t) { TransactionRow(transaction: t, card: w.card(for: t)) }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "creditcard").font(.largeTitle).foregroundStyle(Theme.secondaryText)
+            Text("Add your first card").font(.headline)
+            Text("Link the cards you spend with to see transactions and budgets.").font(.subheadline)
+                .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
+            Button("Add an account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 60)
+    }
+}
+
+/// Shapes shown while the first load runs (E-15).
+enum Placeholder {
+    static let wallet: WalletModel = {
+        let card = { (id: String) in Card(id: id, itemID: id, name: "Card name", bankName: "Bank", mask: "0000", colorHex: "#8E8E93", countsTowardBudgets: true, needsAttention: false, sortOrder: 0) }
+        let today = LocalDate(.now, calendar: .current)
+        let rows = (0..<6).map { CardTransaction(id: "p\($0)", accountID: "a", amount: 10, date: today, merchantName: "Merchant name", category: .other) }
+        return WalletModel(cards: [card("a"), card("b"), card("c")], transactions: rows, plans: [], today: today)
+    }()
+}
