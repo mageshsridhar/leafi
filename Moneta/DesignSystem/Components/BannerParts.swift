@@ -40,6 +40,21 @@ enum TouchTarget {
     static let minimum: CGFloat = 44
 }
 
+/// The round look shared by banner buttons and menus.
+struct BannerButtonLabel: View {
+    let systemImage: String
+    var onLight = false
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.semibold))
+            .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
+            .foregroundStyle(onLight ? Color.primary : .white)
+            .background(onLight ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
+            .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
+            .contentShape(Rectangle())
+    }
+}
+
 /// A round button on banners. Looks 40 pt, taps as 44 pt.
 struct BannerButton: View {
     static let visualSize: CGFloat = 40

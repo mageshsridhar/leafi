@@ -35,6 +35,10 @@ struct WalletSearchBar: View {
             .background(Theme.surface, in: Capsule())
             Button("Cancel", action: onCancel).font(.body.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 44)
         }
-        .onAppear { focused = true }
+        .task {
+            // Let the header settle before the keyboard rises, so the two animations don't fight.
+            try? await Task.sleep(for: .milliseconds(250))
+            focused = true
+        }
     }
 }

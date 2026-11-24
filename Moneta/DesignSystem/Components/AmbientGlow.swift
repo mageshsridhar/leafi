@@ -27,23 +27,15 @@ enum AmbientPalette {
     static func accent(for health: BudgetHealth) -> Color { Color(hex: hues(health).0) }
 }
 
-/// The slowly drifting health glow (B): same motion rules as the banner (V-7 to V-10).
+/// The soft health glow (B). Static: it only cross-fades when health changes.
 struct AmbientGlow: View {
     let health: BudgetHealth
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var isVisible = false
 
     var body: some View {
-        let animate = !reduceMotion && isVisible && scenePhase == .active
-        TimelineView(.animation(paused: !animate)) { context in
-            MeshGradient(width: 3, height: 3,
-                         points: BannerMesh.points(at: animate ? context.date.timeIntervalSinceReferenceDate : nil),
-                         colors: AmbientPalette.stops(for: health).map { Color(hex: $0.hex).opacity($0.opacity) })
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 1.2), value: health)
-        .onAppear { isVisible = true }
-        .onDisappear { isVisible = false }
-        .accessibilityHidden(true)
+        MeshGradient(width: 3, height: 3, points: BannerMesh.points(at: nil),
+                     colors: AmbientPalette.stops(for: health).map { Color(hex: $0.hex).opacity($0.opacity) })
+            .animation(reduceMotion ? nil : .easeInOut(duration: 1.2), value: health)
+            .accessibilityHidden(true)
     }
 }

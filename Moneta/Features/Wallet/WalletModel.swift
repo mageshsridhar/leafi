@@ -54,8 +54,8 @@ struct WalletModel {
     static func stackOffset(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
         cardCount <= 4 ? base : base * 5 / CGFloat(cardCount - 1)
     }
-    static func stackHeight(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
-        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount, base: base) * CGFloat(cardCount - 1) + CardFace.height
+    static func stackHeight(cardCount: Int, base: CGFloat = baseOffset, cardHeight: CGFloat) -> CGFloat {
+        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount, base: base) * CGFloat(cardCount - 1) + cardHeight
     }
 
     // MARK: Filters and list (W-4, W-5, W-7)

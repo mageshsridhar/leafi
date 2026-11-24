@@ -8,7 +8,9 @@ struct CardFace: View {
     let monthName: String
     var showsSpending = true
 
-    static let height: CGFloat = 200
+    /// Real payment cards are 85.60 × 53.98 mm (ISO/IEC 7810 ID-1), a 1.586:1 ratio.
+    static let aspectRatio: CGFloat = 1.586
+    static func height(forWidth width: CGFloat) -> CGFloat { width / aspectRatio }
 
     private var style: CardStyle { CardStyle(hex: card.colorHex) }
 
@@ -48,7 +50,8 @@ struct CardFace: View {
         }
         .foregroundStyle(style.foreground)
         .padding(18)
-        .frame(height: Self.height)
+        .frame(maxWidth: .infinity)
+        .aspectRatio(Self.aspectRatio, contentMode: .fit)
         .background(style.fill, in: RoundedRectangle(cornerRadius: 18))
         .overlay {
             if style.needsOutline { RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }

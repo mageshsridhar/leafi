@@ -7,9 +7,11 @@ struct WalletView: View {
     @State private var search = ""
     @State private var isSearching = false
     @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
-    /// Measured top of the card stack and bottom of the search bar, in BannerScreen's space.
+    /// Measured top and width of the card stack, in BannerScreen's space.
     @State private var stackTop: CGFloat = 200
-    @State private var searchCaptionBottom: CGFloat = 110
+    @State private var cardWidth: CGFloat = 370
+    @State private var addingCard = false
+    @State private var addingExpense = false
     /// Screen positions of the scrolling filter pills and the pinned bar's pills.
     @State private var pillsTop: CGFloat = .infinity
     @State private var pinnedPillsTop: CGFloat = 0
@@ -20,8 +22,10 @@ struct WalletView: View {
         let wallet = makeModel()
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
-            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: isSearching ? BannerLayout.searchFade : BannerLayout.defaultFade, ambient: true) {
-                header(wallet).skeleton(loading)
+            BannerScreen(health: wallet.health, bannerHeight: isSearching ? 0 : bannerEnd(wallet), fade: isSearching ? 0 : BannerLayout.defaultFade, ambient: true) {
+                if !isSearching {
+                    header(wallet).skeleton(loading).transition(.opacity)
+                }
             } content: {
                 if let message = app.syncMessage {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
@@ -33,22 +37,25 @@ struct WalletView: View {
                 }
                 if wallet.cards.isEmpty && !loading {
                     emptyState
-                } else if !WalletSearch.showsCards(query: search, isSearching: isSearching) {
-                    let count = wallet.dayGroups.reduce(0) { $0 + $1.transactions.count }
-                    Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
-                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).padding(.top, 14)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).maxY } action: { searchCaptionBottom = $0 }
-                    if !search.isEmpty { list(wallet) }
+                } else if isSearching {
+                    // Results scroll under the pinned search header.
+                    if !search.isEmpty { list(wallet).transition(.opacity) }
                 } else {
-                    stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)).minY + 16 } action: { stackTop = $0 }
-                    pills(wallet).padding(.top, 14)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
-                    if filter == .recurring {
-                        comingUp(wallet)
-                    } else {
-                        list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                    Group {
+                        stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)) } action: {
+                                stackTop = $0.minY + 16
+                                cardWidth = $0.width
+                            }
+                        pills(wallet).padding(.top, 14)
+                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
+                        if filter == .recurring {
+                            comingUp(wallet)
+                        } else {
+                            list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                        }
                     }
+                    .transition(.opacity.combined(with: .offset(y: 24)))
                 }
             }
             .overlay(alignment: .top) {
@@ -59,19 +66,44 @@ struct WalletView: View {
                 }
                 .animation(.easeOut(duration: 0.15), value: pinned)
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if isSearching { searchHeader(wallet).transition(.opacity.combined(with: .offset(y: -12))) }
+            }
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $addingCard) { AddManualCardSheet() }
+            .sheet(isPresented: $addingExpense) { AddExpenseSheet(cards: wallet.cards) }
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
             .navigationDestination(for: RecurringRoute.self) { _ in RecurringView() }
         }
     }
 
-    /// The banner reaches into the front card (so it grows with the stack), or only to the search bar.
+    private var searchAnimation: Animation { .snappy(duration: 0.35) }
+
+    private var cardHeight: CGFloat { CardFace.height(forWidth: cardWidth) }
+
+    /// The glow reaches into the front card, so it grows with the stack.
     private func bannerEnd(_ w: WalletModel) -> CGFloat {
-        if isSearching { return BannerLayout.searchSolidEnd(captionBottom: searchCaptionBottom) }
         let count = max(w.cards.count, 1)
-        return BannerLayout.walletSolidEnd(stackTop: stackTop, cardCount: count, stripOffset: WalletModel.stackOffset(cardCount: count, base: stripHeight))
+        return BannerLayout.walletSolidEnd(stackTop: stackTop, cardCount: count,
+                                           stripOffset: WalletModel.stackOffset(cardCount: count, base: stripHeight), cardHeight: cardHeight)
+    }
+
+    /// Search bar and result count, pinned at the top while results scroll under it.
+    private func searchHeader(_ w: WalletModel) -> some View {
+        let count = w.dayGroups.reduce(0) { $0 + $1.transactions.count }
+        return VStack(alignment: .leading, spacing: 10) {
+            WalletSearchBar(text: $search) { withAnimation(searchAnimation) { search = ""; isSearching = false } }
+            Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
+                .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText)
+        }
+        .padding(.horizontal, Theme.gutter).padding(.top, 8).padding(.bottom, 12)
+        .background {
+            ZStack { Theme.background; AmbientGlow(health: w.health) }
+                .ignoresSafeArea(edges: .top)
+                .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
+        }
     }
 
     private func makeModel() -> WalletModel {
@@ -84,12 +116,8 @@ struct WalletView: View {
 
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if isSearching {
-                WalletSearchBar(text: $search) { withAnimation(.smooth(duration: 0.45)) { search = ""; isSearching = false } }.padding(.top, 8)
-            } else {
-                titleRow(font: .largeTitle.bold()).padding(.top, 8)
-                WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
-            }
+            titleRow(font: .largeTitle.bold()).padding(.top, 8)
+            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
         }
     }
 
@@ -98,8 +126,15 @@ struct WalletView: View {
             Text(AppInfo.displayName).font(font)
             Spacer()
             HStack(spacing: 4) {   // 44 pt tap areas around 40 pt circles: 8 pt visible gaps
-                BannerButton(systemImage: "magnifyingglass", label: "Search", onLight: true) { withAnimation(.smooth(duration: 0.45)) { isSearching = true } }
-                BannerButton(systemImage: "plus", label: "Add an account", onLight: true, action: onAddAccount)
+                BannerButton(systemImage: "magnifyingglass", label: "Search", onLight: true) { withAnimation(searchAnimation) { isSearching = true } }
+                Menu {
+                    Button("Link a bank account", systemImage: "building.columns", action: onAddAccount)
+                    Button("Add a manual card", systemImage: "creditcard") { addingCard = true }
+                    Button("Add an expense", systemImage: "square.and.pencil") { addingExpense = true }
+                } label: {
+                    BannerButtonLabel(systemImage: "plus", onLight: true)
+                }
+                .accessibilityLabel("Add")
             }
             .padding(.trailing, -2)
         }
@@ -141,7 +176,7 @@ struct WalletView: View {
                 .offset(y: CGFloat(index) * offset)
             }
         }
-        .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight), alignment: .top)
+        .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
     }
 
     private func logo(for card: Card) -> Data? {

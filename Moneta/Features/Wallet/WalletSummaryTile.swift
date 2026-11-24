@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Wallet's summary (C): month spending and budget status side by side on one tile.
-/// The health color appears only on the ring.
+/// The health color comes from the glow behind it.
 struct WalletSummaryTile: View {
     let spent: Decimal
     let month: MonthKey
@@ -13,11 +13,7 @@ struct WalletSummaryTile: View {
             column(title: "Spent in \(month.name)", value: MoneyFormat.amount(spent < 0 ? -spent : spent))
             if let totals {
                 Rectangle().fill(Theme.separator).frame(width: 1).padding(.vertical, 2)
-                HStack(spacing: 10) {
-                    Ring(fraction: WalletHeader.ringFraction(totals), color: AmbientPalette.accent(for: totals.health))
-                        .frame(width: 34, height: 34)
-                    column(title: WalletHeader.budgetTitle(left: totals.left), value: WalletHeader.budgetAmount(left: totals.left))
-                }
+                column(title: WalletHeader.budgetTitle(left: totals.left), value: WalletHeader.budgetAmount(left: totals.left))
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)

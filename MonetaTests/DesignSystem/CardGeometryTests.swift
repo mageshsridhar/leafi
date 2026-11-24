@@ -10,7 +10,7 @@ struct CardGeometryTests {
     }
 
     @Test func stackHeightUsesTheMeasuredCardHeight() {
-        #expect(WalletModel.stackHeight(cardCount: 4, base: 52, cardHeight: 233) == 52 * 3 + 233)
+        #expect(WalletModel.stackHeight(cardCount: 4, base: 52, cardHeight: 233) == CGFloat(52 * 3 + 233))
         #expect(WalletModel.stackHeight(cardCount: 0, base: 52, cardHeight: 233) == 0)
     }
 

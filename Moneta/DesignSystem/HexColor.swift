@@ -32,6 +32,16 @@ struct HexColor: Hashable, Sendable {
     var color: Color { Color(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255) }
 }
 
+extension HexColor {
+    /// "#RRGGBB" for a color picked in the color picker (sRGB, opacity ignored).
+    static func hexString(from color: Color) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func byte(_ v: CGFloat) -> Int { Int((min(1, max(0, v)) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
+    }
+}
+
 extension Color {
     /// A color from hex, or `fallback` when the string isn't valid.
     init(hex: String, fallback: Color = .gray) {

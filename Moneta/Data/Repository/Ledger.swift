@@ -44,8 +44,10 @@ struct Ledger {
                         countsTowardBudgets: s?.countsTowardBudgets ?? true,
                         needsAttention: item?.needsAttention ?? false, sortOrder: s?.sortOrder ?? 0)
         } + context.fetch(FetchDescriptor<ManualCardRecord>()).map { m in
-            Card(id: m.cardID, itemID: "manual", name: m.name, bankName: "Manual", mask: m.mask, colorHex: m.colorHex,
-                 countsTowardBudgets: true, needsAttention: false, sortOrder: m.sortOrder, isManual: true)
+            let s = settings[m.cardID]
+            return Card(id: m.cardID, itemID: "manual", name: s?.nickname ?? m.name, bankName: "Manual", mask: m.mask,
+                        colorHex: s?.colorHex ?? m.colorHex, countsTowardBudgets: true, needsAttention: false,
+                        sortOrder: s?.sortOrder ?? m.sortOrder, isManual: true)
         })
         .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
     }

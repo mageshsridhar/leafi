@@ -5,6 +5,8 @@ struct TransactionDetailView: View {
     @Environment(AppModel.self) private var app
     let transactionID: String
     @State private var note = ""
+    @State private var confirmingDelete = false
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var noteFocused: Bool
 
     var body: some View {
@@ -28,12 +30,29 @@ struct TransactionDetailView: View {
                             .padding(.vertical, 6).tint(Theme.positive)
                         noteRow(t)
                     }
+                    if t.isManual {
+                        Button("Delete expense", role: .destructive) { confirmingDelete = true }
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
+                    }
                 }
                 .padding(Theme.gutter)
             }
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { note = t.note ?? "" }
+            .background {
+                Color.clear
+                    .alert("Delete this expense?", isPresented: $confirmingDelete) {
+                        Button("Delete", role: .destructive) {
+                            try? app.ledger.deleteManualTransaction(t.id)
+                            app.didEdit()
+                            dismiss()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { Text("It was added by hand, so it can't come back from the bank.") }
+                    .tint(.primary)
+            }
         } else {
             ContentUnavailableView("Transaction not found", systemImage: "questionmark")
         }

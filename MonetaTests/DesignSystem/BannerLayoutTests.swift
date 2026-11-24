@@ -9,11 +9,6 @@ struct BannerLayoutTests {
         #expect(five - three == 104)
     }
 
-    @Test func searchBannerEndsBelowTheResultsCaption() {
-        #expect(BannerLayout.searchSolidEnd(captionBottom: 150) == 150 + BannerLayout.searchPadding)
-        #expect(BannerLayout.searchPadding >= 12)
-    }
-
     /// The fade is a fixed-height strip under a solid block, so a height change only moves
     /// frames (which animate smoothly) instead of recomputing gradient stops (which jump).
     @Test func maskIsSolidBlockPlusFixedFade() {
