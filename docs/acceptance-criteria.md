@@ -181,7 +181,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **ST-2** Turning Background refresh off cancels scheduled background tasks.
 
 ## 9. Business rules
-- **BR-1 Wallet total**: the sum of outflows on all linked cards in the month, minus refunds. Transfers between your own accounts and credit-card payments (Plaid categories `TRANSFER_IN`, `TRANSFER_OUT`, `LOAN_PAYMENTS`) are excluded.
+- **BR-1 Wallet total**: the sum of outflows on all linked cards in the month, minus refunds. Transfers between your own accounts, credit-card payments and income (Plaid categories `TRANSFER_IN`, `TRANSFER_OUT`, `LOAN_PAYMENTS`, `INCOME`) are excluded.
 - **BR-2 Budgeted spending**: the sum of transactions that
   1. are in categories that have a budget,
   2. are on cards with Count toward budgets on,
