@@ -14,12 +14,16 @@ targets:
   Moneta:
     type: application
     platform: iOS
-    sources: [Moneta]
+    sources:
+      - path: Moneta
+        excludes: ["App/Info.plist"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.moneta.app
+        INFOPLIST_FILE: Moneta/App/Info.plist
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Moneta
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Moneta uses Face ID to keep your spending private.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         MARKETING_VERSION: "0.1.0"
