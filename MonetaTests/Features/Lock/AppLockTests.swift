@@ -41,6 +41,12 @@ struct AppLockTests {
         #expect(lock.isLocked)
     }
 
+    @Test func returningFromADialogDoesNotAskAgain() {
+        let lock = AppLock(required: true, auth: FakeAuth())
+        // No background in between (e.g. the Face ID sheet itself), so nothing to re-ask.
+        #expect(lock.willEnterForeground(at: now, required: true) == false)
+    }
+
     @Test func neverRelocksWhenTurnedOff() {
         let lock = AppLock(required: false, auth: FakeAuth())
         lock.didEnterBackground(at: now)

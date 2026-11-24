@@ -8,9 +8,11 @@ struct MonetaApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if DesignGallery.isRequested { DesignGallery() } else { RootView() }
+                if DesignGallery.isRequested { DesignGallery() }
+                else if SampleSeeder.isRequested { RootView() } // screenshots skip the lock
+                else { LockGate { RootView() } }
                 #else
-                RootView()
+                LockGate { RootView() }
                 #endif
             }
             .environment(model)
