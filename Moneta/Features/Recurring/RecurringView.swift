@@ -144,7 +144,7 @@ struct StreamRow: View {
                 }
                 .frame(width: 36)
             }
-            MerchantLogo(name: stream.merchantName, logoURL: nil, category: stream.category, cardColorHex: card?.colorHex)
+            MerchantLogo(name: stream.merchantName, logoURL: stream.logoURL, category: stream.category, cardColorHex: card?.colorHex)
             VStack(alignment: .leading, spacing: 2) {
                 Text(stream.merchantName).font(.body.weight(.semibold))
                 if let increase = stream.priceIncrease {

@@ -69,6 +69,13 @@ struct LedgerReadTests {
         #expect(plan.amount(in: nov) == 500 && plan.mode(in: nov) == .dontRoll && plan.mode(in: jun) == .rollOverAll)
     }
 
+    @Test func recurringStreamsCarryTheirMerchantLogo() throws {
+        let record = try #require(try context.fetch(FetchDescriptor<RecurringStreamRecord>()).first)
+        record.logoURL = "https://logo.example/netflix.png"
+        try context.save()
+        #expect(try ledger.recurringStreams().first?.logoURL?.absoluteString == "https://logo.example/netflix.png")
+    }
+
     @Test func readsRecurringStreamsWithEdits() throws {
         context.insert(RecurringEditRecord(streamID: "s1", kindOverride: "bill", isHidden: true, isTracked: true))
         try context.save()
