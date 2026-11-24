@@ -1,0 +1,92 @@
+import Foundation
+
+enum WalletFilter: Hashable, Identifiable {
+    case all, recurring, category(CategoryID)
+    var id: String {
+        switch self {
+        case .all: "all"
+        case .recurring: "recurring"
+        case .category(let c): c.rawValue
+        }
+    }
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .recurring: "↻ Recurring"
+        case .category(let c): c.displayName
+        }
+    }
+}
+
+/// Everything the Wallet screen shows, computed from stored data (W-1 to W-7).
+struct WalletModel {
+    let cards: [Card]
+    let transactions: [CardTransaction]
+    let plans: [BudgetPlan]
+    let today: LocalDate
+    var filter: WalletFilter = .all
+    var search: String = ""
+
+    private var month: MonthKey { today.monthKey }
+    private var thisMonth: [CardTransaction] { transactions.filter { $0.effectiveDate.monthKey == month } }
+
+    // MARK: Header (W-1)
+
+    var walletTotal: Decimal { Spending.walletTotal(transactions, in: month) }
+
+    var budgetTotals: BudgetTotals {
+        let excluded = Set(cards.filter { !$0.countsTowardBudgets }.map(\.id))
+        let statuses = plans.compactMap { plan -> BudgetStatus? in
+            var spent: [MonthKey: Decimal] = [:]
+            for m in MonthKey.range(from: plan.startMonth, through: month) {
+                spent[m] = Spending.budgeted(transactions, in: m, budgetedCategories: [plan.category], excludedAccounts: excluded)[plan.category] ?? 0
+            }
+            return BudgetCalculator.status(for: plan, in: month, spentByMonth: spent, today: today)
+        }
+        return BudgetCalculator.overall(statuses)
+    }
+    var budgetsLeft: Decimal { budgetTotals.left }
+    var health: BudgetHealth { budgetTotals.health }
+
+    // MARK: Cards (W-2, V-15)
+
+    func spent(on cardID: String) -> Decimal {
+        Spending.walletTotal(transactions.filter { $0.accountID == cardID }, in: month)
+    }
+
+    static let baseOffset: CGFloat = 52
+    /// Strips stay 52 pt apart up to 4 cards; beyond that they tighten so the stack is never
+    /// taller than 5 strips plus one full card.
+    static func stackOffset(cardCount: Int) -> CGFloat {
+        cardCount <= 4 ? baseOffset : baseOffset * 5 / CGFloat(cardCount - 1)
+    }
+    static func stackHeight(cardCount: Int) -> CGFloat {
+        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount) * CGFloat(cardCount - 1) + CardFace.height
+    }
+
+    // MARK: Filters and list (W-4, W-5, W-7)
+
+    var filters: [WalletFilter] {
+        let byCategory = Dictionary(grouping: thisMonth.filter { $0.amount > 0 && !CategoryID.nonSpending.contains($0.category) }, by: \.category)
+            .mapValues { $0.reduce(Decimal(0)) { $0 + $1.amount } }
+            .sorted { $0.value > $1.value }
+            .map { WalletFilter.category($0.key) }
+        return [.all, .recurring] + byCategory
+    }
+
+    var dayGroups: [DayGroup] {
+        var list = transactions
+        if case .category(let c) = filter { list = list.filter { $0.category == c } }
+        let query = search.trimmingCharacters(in: .whitespaces).lowercased()
+        if !query.isEmpty {
+            list = list.filter { t in
+                t.merchantName.lowercased().contains(query)
+                    || (t.note?.lowercased().contains(query) ?? false)
+                    || MoneyFormat.amount(t.amount < 0 ? -t.amount : t.amount).contains(query)
+            }
+        }
+        return DayGroup.group(list)
+    }
+
+    func card(for transaction: CardTransaction) -> Card? { cards.first { $0.id == transaction.accountID } }
+}
