@@ -58,10 +58,15 @@ struct CardColorSheet: View {
                 }
             }
             .onAppear { nickname = current.name }
-            .alert("Remove \(current.name)?", isPresented: $confirmingRemove) {
-                Button("Remove card", role: .destructive) { Task { await remove() } }
-                Button("Cancel", role: .cancel) {}
-            } message: { Text(removeMessage) }
+            .background {
+                // Alert buttons take their color from the presenting view: keep Cancel neutral (destructive stays red).
+                Color.clear
+                    .alert("Remove \(current.name)?", isPresented: $confirmingRemove) {
+                        Button("Remove card", role: .destructive) { Task { await remove() } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { Text(removeMessage) }
+                    .tint(.primary)
+            }
         }
     }
 

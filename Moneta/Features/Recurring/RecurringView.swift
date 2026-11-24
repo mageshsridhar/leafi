@@ -148,7 +148,7 @@ struct StreamRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(stream.merchantName).font(.body.weight(.semibold))
                 if let increase = stream.priceIncrease {
-                    Text("↑ \(MoneyFormat.amount(increase)) more").font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Text("↑ \(MoneyFormat.amount(increase)) more").font(.footnote.weight(.semibold)).foregroundStyle(.primary)
                 } else {
                     Text(stream.frequency.label).font(.footnote).foregroundStyle(Theme.secondaryText)
                 }
