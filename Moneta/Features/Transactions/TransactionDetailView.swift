@@ -24,10 +24,12 @@ struct TransactionDetailView: View {
                         }
                         if let location { row("Location") { Text(location).foregroundStyle(Theme.secondaryText) } }
                     }
-                    if let impact = impact(t, today: today) { budgetCard(impact, category: t.category) }
+                    if Features.budgets, let impact = impact(t, today: today) { budgetCard(impact, category: t.category) }
                     RowGroup {
-                        Toggle("Exclude from budgets", isOn: Binding(get: { t.isExcludedFromBudgets }, set: { value in edit { try app.ledger.setExcluded(value, forTransaction: t.id) } }))
-                            .padding(.vertical, 6).tint(Theme.positive)
+                        if Features.budgets {
+                            Toggle("Exclude from budgets", isOn: Binding(get: { t.isExcludedFromBudgets }, set: { value in edit { try app.ledger.setExcluded(value, forTransaction: t.id) } }))
+                                .padding(.vertical, 6).tint(Theme.positive)
+                        }
                         noteRow(t)
                     }
                     if t.isManual {

@@ -101,7 +101,7 @@ struct RestoreBackupSheet: View {
                     Button("Choose file…") { picking = true }
                     SecureField("Backup password", text: $password).textContentType(.oneTimeCode)
                 } footer: {
-                    Text("Restoring replaces your budgets, notes, card colors and other edits with the ones in the backup.")
+                    Text("Restoring replaces your notes, card colors and other edits with the ones in the backup.")
                 }
                 if let message { Text(message).foregroundStyle(done ? Theme.positive : Theme.negative) }
             }
