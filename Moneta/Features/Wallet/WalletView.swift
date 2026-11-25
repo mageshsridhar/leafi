@@ -107,8 +107,8 @@ struct WalletView: View {
 
     /// Mirrors closing: the other cards step aside first, then the card flies out.
     private func open(_ cardID: String) {
-        withAnimation(.easeIn(duration: 0.18)) { focusedCardID = cardID }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+        withAnimation(.easeOut(duration: 0.1)) { focusedCardID = cardID }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             withAnimation(WalletHero.animation) { selectedCardID = cardID }
             DispatchQueue.main.async {
                 withAnimation(WalletHero.animation) { flownCardID = cardID }
@@ -248,12 +248,14 @@ struct WalletView: View {
                             .transition(.identity)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPressStyle())
                 // Like Apple Wallet, the other cards step aside while one is open, so the returning
                 // card isn't suddenly covered by the cards in front of it.
                 .opacity(stepAside ? 0 : 1)
                 .offset(y: stepAside ? 40 : 0)
                 .offset(y: CGFloat(index) * offset)
+                // The open card stays above the ones stepping aside, so they never wash over it.
+                .zIndex(focusedCardID == card.id ? 1 : 0)
             }
         }
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
@@ -333,4 +335,14 @@ enum Placeholder {
         let rows = (0..<6).map { CardTransaction(id: "p\($0)", accountID: "a", amount: 10, date: today, merchantName: "Merchant name", category: .other) }
         return WalletModel(cards: [card("a"), card("b"), card("c")], transactions: rows, plans: [], today: today)
     }()
+}
+
+/// Presses a stack card without dimming it: a dimmed card would flash back to full color
+/// just as it lifts off to open.
+private struct CardPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
 }
