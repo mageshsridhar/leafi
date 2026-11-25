@@ -47,6 +47,18 @@ final class AppModel {
 
     func didEdit() { revision += 1 }
 
+    @ObservationIgnored private var cached: (revision: Int, cards: [Card], transactions: [CardTransaction])?
+
+    /// Cards and transactions, read from the store once per revision. Screens redraw on every
+    /// state change (each step of an animation, say), and re-reading every transaction each
+    /// time stalls the main thread long enough to drop frames.
+    func snapshot() -> (cards: [Card], transactions: [CardTransaction]) {
+        if let cached, cached.revision == revision { return (cached.cards, cached.transactions) }
+        let cards = (try? ledger.cards()) ?? [], transactions = (try? ledger.transactions()) ?? []
+        cached = (revision, cards, transactions)
+        return (cards, transactions)
+    }
+
     // MARK: Plaid
 
     func saveKeys(_ credentials: PlaidCredentials) async throws {

@@ -16,6 +16,24 @@ final class AppModelTests {
         try AppModel(settings: settings, secrets: secrets, storeBase: base, plaidOverride: plaid)
     }
 
+    @Test func snapshotReadsTheStoreOncePerRevision() throws {
+        let m = try model()
+        m.context.insert(ManualCardRecord(cardID: "a", name: "A", mask: nil, colorHex: "#000000"))
+        #expect(m.snapshot().cards.map(\.id) == ["a"])
+        m.context.insert(ManualCardRecord(cardID: "b", name: "B", mask: nil, colorHex: "#000000"))
+        #expect(m.snapshot().cards.count == 1)   // same revision: no re-read while screens animate
+        m.didEdit()
+        #expect(m.snapshot().cards.map(\.id).sorted() == ["a", "b"])
+    }
+
+    @Test func snapshotFollowsTheModeSwitch() throws {
+        let m = try model()
+        m.context.insert(ManualCardRecord(cardID: "a", name: "A", mask: nil, colorHex: "#000000"))
+        #expect(m.snapshot().cards.count == 1)
+        try m.switchEnvironment(to: .production)
+        #expect(m.snapshot().cards.isEmpty)
+    }
+
     @Test func opensTheStoreForTheCurrentMode() throws {
         let m = try model()
         m.context.insert(PlaidItemRecord(itemID: "i", institutionID: "x", institutionName: "Bank"))
