@@ -9,6 +9,12 @@ struct BackupPayload: Codable, Equatable {
     var budgets: [Budget] = []
     var recurringEdits: [RecurringEdit] = []
     var preferences: Preferences
+    /// Optional so backups made before manual entries existed still decode.
+    var manualCards: [ManualCard]? = nil
+    var manualTransactions: [ManualTransaction]? = nil
+
+    struct ManualCard: Codable, Equatable { var cardID: String; var name: String; var mask: String?; var colorHex: String; var sortOrder: Int }
+    struct ManualTransaction: Codable, Equatable { var transactionID: String; var accountID: String; var amount: Decimal; var date: String; var merchantName: String; var categoryPrimary: String }
 
     struct Card: Codable, Equatable { var accountID: String; var colorHex: String?; var nickname: String?; var countsTowardBudgets: Bool; var sortOrder: Int }
     struct TransactionEdit: Codable, Equatable { var transactionID: String; var categoryOverride: String?; var isExcluded: Bool; var note: String? }

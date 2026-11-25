@@ -29,7 +29,7 @@ struct MoneyFormatTests {
     }
 
     @Test func formatsTransactionsWithDirection() {
-        #expect(MoneyFormat.transaction(dec("64.21")) == "−$64.21")
+        #expect(MoneyFormat.transaction(dec("64.21")) == "$64.21")  // expenses carry no sign
         #expect(MoneyFormat.transaction(dec("-2940")) == "+$2,940.00")
     }
 

@@ -27,6 +27,9 @@ struct PlaidTransaction: Decodable, Sendable, Equatable {
     let amount: Decimal
     let date: String
     let authorizedDate: String?
+    /// When the bank provides it: ISO 8601 time of the transaction / authorization.
+    var datetime: String? = nil
+    var authorizedDatetime: String? = nil
     let merchantName: String?
     let name: String
     let pending: Bool

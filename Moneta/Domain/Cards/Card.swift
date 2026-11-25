@@ -2,7 +2,7 @@ import Foundation
 
 /// A linked card or account as the app shows it.
 struct Card: Identifiable, Hashable, Sendable {
-    /// Plaid account ID.
+    /// Plaid account ID, or a generated ID for a manual card.
     let id: String
     var itemID: String
     /// The user's nickname, otherwise Plaid's account name.
@@ -13,6 +13,8 @@ struct Card: Identifiable, Hashable, Sendable {
     var countsTowardBudgets: Bool
     var needsAttention: Bool
     var sortOrder: Int
+    /// Added by hand, not linked through Plaid.
+    var isManual = false
 }
 
 /// Card colors (V-13, CL-1).

@@ -20,8 +20,9 @@ struct NeedsAttention {
 /// Shown under the banner; "Fix" opens the card, where Reconnect is.
 struct NeedsAttentionNotice: View {
     let notice: NeedsAttention
+    let onFix: () -> Void
     var body: some View {
-        NavigationLink(value: notice.firstCard) {
+        Button(action: onFix) {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
                 Text(notice.message).font(.footnote.weight(.medium)).foregroundStyle(.primary)

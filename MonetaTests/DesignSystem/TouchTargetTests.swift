@@ -10,6 +10,6 @@ struct TouchTargetTests {
     }
 
     @Test func visualSizesStayCompact() {
-        #expect(BannerButton.visualSize == 32)
+        #expect(BannerButton.visualSize == 40)
     }
 }

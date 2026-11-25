@@ -4,7 +4,9 @@ import Testing
 @testable import Moneta
 
 @MainActor
-struct AppModelTests {
+final class AppModelTests {
+    deinit { try? FileManager.default.removeItem(at: base) }
+
     let base = FileManager.default.temporaryDirectory.appending(path: "moneta-app-\(UUID().uuidString)", directoryHint: .isDirectory)
     let settings = AppSettings(defaults: UserDefaults(suiteName: "dev.moneta.tests.\(UUID().uuidString)")!)
     let secrets = KeychainStore(service: "dev.moneta.tests.\(UUID().uuidString)")

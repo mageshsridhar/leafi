@@ -54,8 +54,8 @@ struct WalletModel {
     static func stackOffset(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
         cardCount <= 4 ? base : base * 5 / CGFloat(cardCount - 1)
     }
-    static func stackHeight(cardCount: Int, base: CGFloat = baseOffset) -> CGFloat {
-        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount, base: base) * CGFloat(cardCount - 1) + CardFace.height
+    static func stackHeight(cardCount: Int, base: CGFloat = baseOffset, cardHeight: CGFloat) -> CGFloat {
+        cardCount == 0 ? 0 : stackOffset(cardCount: cardCount, base: base) * CGFloat(cardCount - 1) + cardHeight
     }
 
     // MARK: Filters and list (W-4, W-5, W-7)
@@ -83,4 +83,30 @@ struct WalletModel {
     }
 
     func card(for transaction: CardTransaction) -> Card? { cards.first { $0.id == transaction.accountID } }
+}
+
+/// Running wallet spending by day, for the summary tile's graph.
+struct SpendingCurve {
+    struct Point: Hashable { let day: Int; let total: Decimal }
+    /// Day 1 through today.
+    let thisMonth: [Point]
+    /// Every day of last month, for comparison.
+    let lastMonth: [Point]
+    let daysInMonth: Int
+}
+
+extension WalletModel {
+    var spendingCurve: SpendingCurve {
+        let month = today.monthKey
+        func points(in m: MonthKey, through lastDay: Int) -> [SpendingCurve.Point] {
+            let inMonth = transactions.filter { $0.effectiveDate.monthKey == m && !CategoryID.nonSpending.contains($0.category) }
+            var byDay: [Int: Decimal] = [:]
+            for t in inMonth { byDay[t.effectiveDate.day, default: 0] += t.amount }
+            var running: Decimal = 0
+            return (1...lastDay).map { day in running += byDay[day] ?? 0; return .init(day: day, total: running) }
+        }
+        return SpendingCurve(thisMonth: points(in: month, through: today.day),
+                             lastMonth: points(in: month.previous, through: month.previous.numberOfDays),
+                             daysInMonth: month.numberOfDays)
+    }
 }

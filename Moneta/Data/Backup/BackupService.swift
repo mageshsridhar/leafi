@@ -42,7 +42,14 @@ struct BackupService {
             recurringEdits: try context.fetch(FetchDescriptor<RecurringEditRecord>()).map {
                 .init(streamID: $0.streamID, kindOverride: $0.kindOverride, isHidden: $0.isHidden, isTracked: $0.isTracked)
             },
-            preferences: .init(requireFaceID: settings.requireFaceID, backgroundRefresh: settings.backgroundRefresh, theme: settings.theme.rawValue))
+            preferences: .init(requireFaceID: settings.requireFaceID, backgroundRefresh: settings.backgroundRefresh, theme: settings.theme.rawValue),
+            manualCards: try context.fetch(FetchDescriptor<ManualCardRecord>()).map {
+                .init(cardID: $0.cardID, name: $0.name, mask: $0.mask, colorHex: $0.colorHex, sortOrder: $0.sortOrder)
+            },
+            manualTransactions: try context.fetch(FetchDescriptor<ManualTransactionRecord>()).map {
+                .init(transactionID: $0.transactionID, accountID: $0.accountID, amount: $0.amount, date: $0.date,
+                      merchantName: $0.merchantName, categoryPrimary: $0.categoryPrimary)
+            })
     }
 
     /// Replaces all user records. Synced Plaid data is untouched; edits re-attach by Plaid ID (B-4).
@@ -52,6 +59,8 @@ struct BackupService {
         try context.fetch(FetchDescriptor<TransactionEditRecord>()).forEach(context.delete)
         try context.fetch(FetchDescriptor<BudgetRecord>()).forEach(context.delete)
         try context.fetch(FetchDescriptor<RecurringEditRecord>()).forEach(context.delete)
+        try context.fetch(FetchDescriptor<ManualCardRecord>()).forEach(context.delete)
+        try context.fetch(FetchDescriptor<ManualTransactionRecord>()).forEach(context.delete)
         try context.save()
         for c in p.cards {
             let r = CardSettingsRecord(accountID: c.accountID, colorHex: c.colorHex, nickname: c.nickname, countsTowardBudgets: c.countsTowardBudgets)
@@ -68,6 +77,15 @@ struct BackupService {
         }
         for e in p.recurringEdits {
             context.insert(RecurringEditRecord(streamID: e.streamID, kindOverride: e.kindOverride, isHidden: e.isHidden, isTracked: e.isTracked))
+        }
+        for m in p.manualCards ?? [] {
+            let r = ManualCardRecord(cardID: m.cardID, name: m.name, mask: m.mask, colorHex: m.colorHex)
+            r.sortOrder = m.sortOrder
+            context.insert(r)
+        }
+        for m in p.manualTransactions ?? [] {
+            context.insert(ManualTransactionRecord(transactionID: m.transactionID, accountID: m.accountID, amount: m.amount, date: m.date,
+                                                   merchantName: m.merchantName, categoryPrimary: m.categoryPrimary))
         }
         settings.requireFaceID = p.preferences.requireFaceID
         settings.backgroundRefresh = p.preferences.backgroundRefresh

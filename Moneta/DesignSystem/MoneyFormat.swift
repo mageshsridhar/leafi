@@ -10,9 +10,10 @@ enum MoneyFormat {
         return value < 0 && text != "0" && text != "0.00" ? "\(minus)$\(text)" : "$\(text)"
     }
 
-    /// Plaid's sign convention: positive is money out ("−$64.21"), negative is money in ("+$2,940.00").
+    /// Plaid's sign convention: positive is money out, shown plainly ("$64.21", expenses are the
+    /// default); negative is money in, shown with a plus ("+$2,940.00").
     static func transaction(_ plaidAmount: Decimal) -> String {
-        plaidAmount > 0 ? "\(minus)$\(digits(plaidAmount, cents: true))" : "+$\(digits(abs(plaidAmount), cents: true))"
+        plaidAmount >= 0 ? "$\(digits(plaidAmount, cents: true))" : "+$\(digits(abs(plaidAmount), cents: true))"
     }
 
     /// A change, e.g. rollover: "+$38", "−$12", "$0".

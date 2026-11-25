@@ -20,6 +20,8 @@ struct BackupServiceTests {
         try ledger.updateBudget(.foodAndDrink, amount: 300, mode: .dontRoll, from: MonthKey(year: 2026, month: 11))
         try ledger.setStreamKind(.bill, for: "s1")
         try ledger.setStreamHidden(true, for: "s1")
+        let cash = try ledger.addManualCard(name: "Cash", mask: "9999", colorHex: "#0D6B55")
+        _ = try ledger.addManualTransaction(cardID: cash, amount: Decimal(string: "12.50")!, merchant: "Farmers Market", category: .foodAndDrink, date: LocalDate(year: 2026, month: 11, day: 20))
         let s = settings(); s.requireFaceID = false; s.theme = .dark
         return (container, s)
     }
@@ -42,6 +44,10 @@ struct BackupServiceTests {
         let stream = try #require(try target.mainContext.fetch(FetchDescriptor<RecurringEditRecord>()).first)
         #expect(stream.kindOverride == "bill" && stream.isHidden)
         #expect(!targetSettings.requireFaceID && targetSettings.theme == .dark)
+        // Manual cards and expenses exist only on the phone, so they must be in the backup.
+        let manual = try #require(try ledger.cards().first { $0.isManual })
+        #expect(manual.name == "Cash" && manual.mask == "9999")
+        #expect(try ledger.transactions().first { $0.isManual }?.merchantName == "Farmers Market")
     }
 
     @Test func wrongPasswordChangesNothing() async throws {
@@ -69,5 +75,14 @@ struct BackupServiceTests {
         let json = String(decoding: try BackupService(context: source.mainContext, settings: s).payloadJSON(), as: UTF8.self)
         #expect(!json.contains("access") && !json.contains("secret") && !json.contains("clientID"))
         #expect(json.contains("\"version\":1"))
+    }
+}
+
+struct BackupCompatibilityTests {
+    /// Backups made before manual cards existed must still restore.
+    @Test func olderPayloadWithoutManualDataDecodes() throws {
+        let json = #"{"version":1,"cards":[],"transactionEdits":[],"budgets":[],"recurringEdits":[],"preferences":{"requireFaceID":true,"backgroundRefresh":true,"theme":"system"}}"#
+        let payload = try JSONDecoder().decode(BackupPayload.self, from: Data(json.utf8))
+        #expect(payload.manualCards == nil && payload.manualTransactions == nil)
     }
 }

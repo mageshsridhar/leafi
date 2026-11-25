@@ -27,6 +27,6 @@ struct SampleSeederTests {
     }
 
     @Test func tabsAreWalletBudgetsAnalytics() {
-        #expect(AppTab.allCases.map(\.title) == ["Wallet", "Budgets", "Analytics"])
+        #expect(AppTab.allCases.map(\.title) == ["Wallet", "Budgets", "Analytics", "Settings"])
     }
 }

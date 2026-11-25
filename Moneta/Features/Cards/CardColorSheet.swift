@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Card color, nickname and budget setting (CL-1 to CL-3).
+/// Card color (presets or any color) and nickname (CL-1, CL-2).
 struct CardColorSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -17,9 +17,9 @@ struct CardColorSheet: View {
             Form {
                 Section {
                     CardFace(card: current, bankLogo: nil, spent: 0, monthName: "", showsSpending: false)
-                        .scaleEffect(0.62)
-                        .frame(height: CardFace.height * 0.62)
+                        .frame(width: 220)
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 }
                 Section("Color") {
@@ -37,14 +37,12 @@ struct CardColorSheet: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    ColorPicker("Custom color", selection: Binding(get: { Color(hex: current.colorHex) },
+                                                                   set: { setColor(HexColor.hexString(from: $0)) }),
+                                supportsOpacity: false)
                 }
                 Section {
                     TextField("Nickname", text: $nickname).onSubmit { save { try app.ledger.setNickname(nickname, for: card.id) } }
-                    Toggle("Count toward budgets", isOn: Binding(get: { current.countsTowardBudgets },
-                                                               set: { value in save { try app.ledger.setCountsTowardBudgets(value, for: card.id) } }))
-                        .tint(Theme.positive)
-                } footer: {
-                    Text("When off, this card's spending still shows in Wallet but isn't counted in budgets.")
                 }
                 Section {
                     Button("Remove card", role: .destructive) { confirmingRemove = true }
@@ -72,14 +70,19 @@ struct CardColorSheet: View {
 
     /// PL-8 warning, including other cards from the same bank login.
     private var removeMessage: String {
+        if card.isManual { return "Its expenses are deleted too. This can't be undone." }
         let others = (try? BankRemoval.cardNames(sharingItemWith: card.id, in: app.context)) ?? []
         let also = others.isEmpty ? "" : " \(others.joined(separator: ", ")) from the same bank will be removed too."
         return "Its transactions leave Moneta.\(also) Plaid doesn't give the connection slot back."
     }
 
     private func remove() async {
-        guard let plaid = await app.plaidClient() else { return }
-        try? await BankRemoval(context: app.context, plaid: plaid, secrets: app.secrets).remove(itemID: card.itemID)
+        if card.isManual {
+            try? app.ledger.removeManualCard(card.id)
+        } else {
+            guard let plaid = await app.plaidClient() else { return }
+            try? await BankRemoval(context: app.context, plaid: plaid, secrets: app.secrets).remove(itemID: card.itemID)
+        }
         app.didEdit()
         dismiss()
         onRemoved()

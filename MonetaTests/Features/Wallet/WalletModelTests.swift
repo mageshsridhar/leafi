@@ -60,7 +60,7 @@ struct WalletModelTests {
         #expect(WalletModel.stackOffset(cardCount: 3) == 52)
         #expect(WalletModel.stackOffset(cardCount: 4) == 52)
         #expect(WalletModel.stackOffset(cardCount: 8) == CGFloat(52 * 5) / 7)
-        #expect(abs(WalletModel.stackHeight(cardCount: 8) - (52 * 5 + CardFace.height)) < 0.001)
-        #expect(WalletModel.stackHeight(cardCount: 0) == 0)
+        #expect(abs(WalletModel.stackHeight(cardCount: 8, cardHeight: 233) - (52 * 5 + 233)) < 0.001)
+        #expect(WalletModel.stackHeight(cardCount: 0, cardHeight: 233) == 0)
     }
 }

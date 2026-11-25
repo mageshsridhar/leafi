@@ -14,10 +14,15 @@ struct CardTransaction: Identifiable, Hashable, Sendable {
     var isExcludedFromBudgets: Bool
     var note: String?
     var logoURL: URL?
+    /// Time of day when the bank provides it.
+    var time: Date?
+    /// Entered by hand rather than synced from Plaid.
+    var isManual = false
 
     init(id: String, accountID: String, amount: Decimal, date: LocalDate, authorizedDate: LocalDate? = nil,
          merchantName: String, category: CategoryID, isPending: Bool = false,
-         isExcludedFromBudgets: Bool = false, note: String? = nil, logoURL: URL? = nil) {
+         isExcludedFromBudgets: Bool = false, note: String? = nil, logoURL: URL? = nil, time: Date? = nil) {
+        self.time = time
         self.id = id
         self.accountID = accountID
         self.amount = amount

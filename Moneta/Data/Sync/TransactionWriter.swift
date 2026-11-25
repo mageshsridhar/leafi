@@ -22,6 +22,8 @@ struct TransactionWriter {
         let r = TransactionRecord(transactionID: t.transactionId, accountID: t.accountId, amount: t.amount, date: t.date,
                                   merchantName: t.displayName, categoryPrimary: t.personalFinanceCategory?.primary ?? CategoryID.other.rawValue)
         r.authorizedDate = t.authorizedDate
+        r.datetime = t.datetime
+        r.authorizedDatetime = t.authorizedDatetime
         r.categoryDetailed = t.personalFinanceCategory?.detailed
         r.isPending = t.pending
         r.pendingTransactionID = t.pendingTransactionId
