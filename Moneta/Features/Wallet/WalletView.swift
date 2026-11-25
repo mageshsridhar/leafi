@@ -108,7 +108,7 @@ struct WalletView: View {
     /// Mirrors closing: the other cards step aside first, then the card flies out.
     private func open(_ cardID: String) {
         withAnimation(.easeOut(duration: 0.1)) { focusedCardID = cardID }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             withAnimation(WalletHero.animation) { selectedCardID = cardID }
             DispatchQueue.main.async {
                 withAnimation(WalletHero.animation) { flownCardID = cardID }
@@ -254,8 +254,6 @@ struct WalletView: View {
                 .opacity(stepAside ? 0 : 1)
                 .offset(y: stepAside ? 40 : 0)
                 .offset(y: CGFloat(index) * offset)
-                // The open card stays above the ones stepping aside, so they never wash over it.
-                .zIndex(focusedCardID == card.id ? 1 : 0)
             }
         }
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
