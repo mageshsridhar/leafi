@@ -50,10 +50,20 @@ enum WalletHero {
     static let searchID = "search"
     static func cardID(_ id: String) -> String { "card-\(id)" }
     static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
+
+    // Opening a card, and closing it in reverse: the other cards step aside, the card flies,
+    // then the details fade in. Unhurried, eased throughout.
+    static let stepAsideDuration = 0.35
+    static let stepAside = Animation.easeInOut(duration: stepAsideDuration)
+    static let flightDuration = 0.6
+    static let flight = Animation.easeInOut(duration: flightDuration)
+    static let detailsDuration = 0.3
+    static let details = Animation.easeInOut(duration: detailsDuration)
+
     /// Keeps a removed layer drawn, unchanged, for the length of the flight. It runs on its own
-    /// linear clock: a spring over so tiny a change counts as settled within a frame or two.
+    /// linear clock, so it ends with the flight rather than when SwiftUI judges the tiny change settled.
     static var holdDuringFlight: AnyTransition {
-        AnyTransition.modifier(active: Hold(opacity: 0.999), identity: Hold(opacity: 1)).animation(.linear(duration: 0.45))
+        AnyTransition.modifier(active: Hold(opacity: 0.999), identity: Hold(opacity: 1)).animation(.linear(duration: flightDuration))
     }
 
     struct Hold: ViewModifier {

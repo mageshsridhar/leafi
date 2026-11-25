@@ -82,10 +82,10 @@ struct CardDetailView: View {
             .onAppear {
                 guard hero != nil else { return }
                 // Mirrors closing: the card lands first, then the summary and list come in.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.flightDuration) {
                     var still = Transaction(); still.disablesAnimations = true
                     withTransaction(still) { landed = true }
-                    withAnimation(.easeOut(duration: 0.25)) { contentShown = true }
+                    withAnimation(WalletHero.details) { contentShown = true }
                 }
             }
             .sheet(isPresented: $showingColor) {
@@ -118,8 +118,8 @@ struct CardDetailView: View {
     /// Content fades first, then the card flies back to the stack.
     private func close() {
         guard let hero else { dismiss(); return }
-        withAnimation(.easeIn(duration: 0.15)) { contentShown = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { hero.onClose() }
+        withAnimation(WalletHero.details) { contentShown = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.detailsDuration) { hero.onClose() }
     }
 
     /// PL-7: re-login through update mode, then sync.
