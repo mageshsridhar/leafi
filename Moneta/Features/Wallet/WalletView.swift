@@ -155,7 +155,7 @@ struct WalletView: View {
     /// Wallet doesn't re-lay out underneath while you type.
     private func makeModel(search: String = "") -> WalletModel {
         WalletModel(cards: (try? app.ledger.cards()) ?? [], transactions: (try? app.ledger.transactions()) ?? [],
-                    plans: (try? app.ledger.budgetPlans()) ?? [], today: LocalDate(.now, calendar: .current),
+                    plans: Features.budgets ? (try? app.ledger.budgetPlans()) ?? [] : [], today: LocalDate(.now, calendar: .current),
                     filter: filter, search: search)
     }
 
@@ -305,7 +305,7 @@ struct WalletView: View {
         VStack(spacing: 12) {
             Image(systemName: "creditcard").font(.largeTitle).foregroundStyle(Theme.secondaryText)
             Text("Add your first card").font(.headline)
-            Text("Link the cards you spend with to see transactions and budgets.").font(.subheadline)
+            Text("Link the cards you spend with to see where your money goes.").font(.subheadline)
                 .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
             Button("Add an account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
         }

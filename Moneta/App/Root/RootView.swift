@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// The three tabs (N-1).
+/// The tabs (N-1). Budgets shows only when `Features.budgets` is on.
 enum AppTab: String, CaseIterable, Identifiable {
     case wallet, budgets, analytics, settings
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
+    static func visible(budgets: Bool) -> [AppTab] { allCases.filter { budgets || $0 != .budgets } }
     var symbol: String {
         switch self {
         case .wallet: "wallet.bifold"
@@ -22,7 +23,7 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            ForEach(AppTab.allCases) { tab in
+            ForEach(AppTab.visible(budgets: Features.budgets)) { tab in
                 screen(for: tab)
                     .tabItem { Label(tab.title, systemImage: tab.symbol) }
                     .tag(tab)
