@@ -83,9 +83,9 @@ struct WalletView: View {
                 if let id = selectedCardID {
                     CardDetailView(cardID: id, hero: .init(namespace: hero, flown: flownCardID == id) {
                         // The card flies home first; the others step back in once it has landed.
-                        withAnimation(WalletHero.animation) { selectedCardID = nil; flownCardID = nil }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
-                            withAnimation(.easeOut(duration: 0.22)) { focusedCardID = nil }
+                        withAnimation(WalletHero.flight) { selectedCardID = nil; flownCardID = nil }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.flightDuration) {
+                            withAnimation(WalletHero.stepAside) { focusedCardID = nil }
                         }
                     })
                     // Appears at once (the card is pinned on the stack card), but on close stays on
@@ -107,11 +107,11 @@ struct WalletView: View {
 
     /// Mirrors closing: the other cards step aside first, then the card flies out.
     private func open(_ cardID: String) {
-        withAnimation(.easeOut(duration: 0.1)) { focusedCardID = cardID }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-            withAnimation(WalletHero.animation) { selectedCardID = cardID }
+        withAnimation(WalletHero.stepAside) { focusedCardID = cardID }
+        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.stepAsideDuration) {
+            withAnimation(WalletHero.flight) { selectedCardID = cardID }
             DispatchQueue.main.async {
-                withAnimation(WalletHero.animation) { flownCardID = cardID }
+                withAnimation(WalletHero.flight) { flownCardID = cardID }
             }
         }
     }
