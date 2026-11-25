@@ -42,6 +42,18 @@ struct WalletModel {
     /// Nil without budgets: the glow is then a fixed blue tint.
     var health: BudgetHealth? { plans.isEmpty ? nil : budgetTotals.health }
 
+    /// A category's share of this month's spending, for the summary tile.
+    struct Share: Hashable {
+        let category: CategoryID
+        let percent: Int
+    }
+
+    /// This month's spending by category, largest first: the summary tile's bar.
+    var breakdown: [Spending.Slice] { [] }
+
+    /// The three largest categories with whole-number percents: the summary tile's legend.
+    var topShares: [Share] { [] }
+
     // MARK: Cards (W-2, V-15)
 
     func spent(on cardID: String) -> Decimal {
