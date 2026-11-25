@@ -2,11 +2,13 @@ import SwiftUI
 
 /// One card: this month's spending, category split and its transactions (CD-1, CD-2).
 struct CardDetailView: View {
-    /// Presented as a layer over the Wallet with the card flying in from the stack.
+    /// Presented as a layer over the Wallet. The Wallet flies a copy of the card in and out;
+    /// this page only says where its card sits and shows it once the copy has landed.
     struct Hero {
-        let namespace: Namespace.ID
-        /// False for the first frame: the card stays pinned on the stack card it flies from.
-        var flown = true
+        /// False while the Wallet's copy is flying, so only one card is ever drawn.
+        let cardShown: Bool
+        /// The card's frame on screen (global), the flight's destination and the start of the way back.
+        let onCardFrame: (CGRect) -> Void
         let onClose: () -> Void
     }
 
@@ -16,26 +18,19 @@ struct CardDetailView: View {
     @State private var showingColor = false
     /// The summary and list slide in after the card lands, and out before it flies back.
     @State private var contentShown = false
-    /// While the card flies in it is drawn above the scroll view (a scroll view that has just
-    /// appeared gives the flight no start frame); once it lands it moves into the scroll view.
-    @State private var landed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let _ = app.revision
-        if let card = (try? app.ledger.cards())?.first(where: { $0.id == cardID }) {
+        let data = app.snapshot()
+        if let card = data.cards.first(where: { $0.id == cardID }) {
             let today = LocalDate(.now, calendar: .current)
-            let model = CardDetailModel(cardID: cardID, transactions: (try? app.ledger.transactions()) ?? [], today: today)
+            let model = CardDetailModel(cardID: cardID, transactions: data.transactions, today: today)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     let cardFace = face(card, model, today)
                     if let hero {
-                        if landed {
-                            cardFace.matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace)
-                                .transition(.identity)
-                        } else {
-                            cardFace.hidden()
-                        }
+                        cardFace.opacity(hero.cardShown ? 1 : 0)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { hero.onCardFrame($0) }
                     } else {
                         cardFace
                     }
@@ -60,14 +55,6 @@ struct CardDetailView: View {
             }
             .background(hero == nil ? Theme.background : .clear)
             .overlay(alignment: .top) {
-                if let hero, !landed {
-                    face(card, model, today).matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace, isSource: hero.flown)
-                        .transition(.identity)
-                        .padding(.horizontal, Theme.gutter)
-                        .padding(.top, 64)
-                }
-            }
-            .overlay(alignment: .top) {
                 if hero != nil { heroBar(card).opacity(contentShown ? 1 : 0) }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -79,14 +66,9 @@ struct CardDetailView: View {
                     Button { showingColor = true } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Card options")
                 }
             }
-            .onAppear {
-                guard hero != nil else { return }
-                // Mirrors closing: the card lands first, then the summary and list come in.
-                DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.flightDuration) {
-                    var still = Transaction(); still.disablesAnimations = true
-                    withTransaction(still) { landed = true }
-                    withAnimation(WalletHero.details) { contentShown = true }
-                }
+            // Mirrors closing: the card lands first, then the summary and list come in.
+            .onChange(of: hero?.cardShown ?? false) { _, shown in
+                if shown { withAnimation(WalletHero.details) { contentShown = true } }
             }
             .sheet(isPresented: $showingColor) {
                 CardColorSheet(card: card, bankColor: bankItem(card)?.primaryColorHex, onRemoved: { close() }).presentationDetents([.medium, .large])
@@ -118,8 +100,7 @@ struct CardDetailView: View {
     /// Content fades first, then the card flies back to the stack.
     private func close() {
         guard let hero else { dismiss(); return }
-        withAnimation(WalletHero.details) { contentShown = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.detailsDuration) { hero.onClose() }
+        withAnimation(WalletHero.details) { contentShown = false } completion: { hero.onClose() }
     }
 
     /// PL-7: re-login through update mode, then sync.

@@ -11,10 +11,15 @@ struct WalletView: View {
     @State private var stackTop: CGFloat = 200
     @State private var cardWidth: CGFloat = 370
     @State private var addingCard = false
+    /// The card page's layer is up (see-through until its card lands).
     @State private var selectedCardID: String?
-    /// Set a frame after `selectedCardID`: until then the detail card sits pinned on the stack
-    /// card, so the flight up has a start frame (mirrors the flight home on close).
-    @State private var flownCardID: String?
+    /// The stack card whose copy is away: flying, or showing on the card page.
+    @State private var hiddenCardID: String?
+    /// The card page shows its own card (the copy has landed).
+    @State private var landedCardID: String?
+    @State private var flight: CardFlight?
+    @State private var backdropShown = false
+    @State private var frames = CardFrames()
     /// Stays set until the other cards have stepped back in after a card returns to the stack.
     @State private var focusedCardID: String?
     @State private var searchHeaderHeight: CGFloat = 110
@@ -77,20 +82,18 @@ struct WalletView: View {
             // The backdrop fades on its own layer; the detail layer itself must not fade, or the
             // flying card fades with it instead of moving.
             .overlay {
-                if selectedCardID != nil { Theme.background.ignoresSafeArea().transition(.opacity) }
+                if backdropShown { Theme.background.ignoresSafeArea().transition(.opacity) }
             }
             .overlay {
                 if let id = selectedCardID {
-                    CardDetailView(cardID: id, hero: .init(namespace: hero, flown: flownCardID == id) {
-                        // The card flies home first; the others step back in once it has landed.
-                        withAnimation(WalletHero.flight) { selectedCardID = nil; flownCardID = nil }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.flightDuration) {
-                            withAnimation(WalletHero.stepAside) { focusedCardID = nil }
-                        }
-                    })
-                    // Appears at once (the card is pinned on the stack card), but on close stays on
-                    // screen for the flight so its card is the one seen flying home.
-                    .transition(.asymmetric(insertion: .identity, removal: WalletHero.holdDuringFlight))
+                    CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id,
+                                                           onCardFrame: { frames.detailCard = $0 },
+                                                           onClose: { close(id) }))
+                }
+            }
+            .overlay {
+                if let flight, let card = wallet.cards.first(where: { $0.id == flight.cardID }) {
+                    FlyingCard(face: face(card, wallet), flight: flight).id(flight.id)
                 }
             }
             .refreshable { await app.refresh() }
@@ -105,15 +108,44 @@ struct WalletView: View {
 
     private var searchAnimation: Animation { WalletHero.animation }
 
-    /// Mirrors closing: the other cards step aside first, then the card flies out.
+    /// The other cards step aside, then a copy of the card flies from the stack to the card page.
+    /// The page goes up (see-through) at the tap, so its card slot is laid out and measured by the
+    /// time the flight starts.
     private func open(_ cardID: String) {
-        withAnimation(WalletHero.stepAside) { focusedCardID = cardID }
-        DispatchQueue.main.asyncAfter(deadline: .now() + WalletHero.stepAsideDuration) {
-            withAnimation(WalletHero.flight) { selectedCardID = cardID }
-            DispatchQueue.main.async {
-                withAnimation(WalletHero.flight) { flownCardID = cardID }
+        guard selectedCardID == nil, flight == nil else { return }
+        selectedCardID = cardID
+        withAnimation(WalletHero.stepAside) { focusedCardID = cardID } completion: {
+            guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
+            hiddenCardID = cardID
+            flight = CardFlight(cardID: cardID, from: from, to: to) {
+                flight = nil
+                landedCardID = cardID
             }
+            withAnimation(WalletHero.flight) { backdropShown = true }
         }
+    }
+
+    /// Mirrors opening: the card page has faded its details; the copy flies home, then the others step back in.
+    private func close(_ cardID: String) {
+        guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
+        landedCardID = nil
+        selectedCardID = nil
+        flight = CardFlight(cardID: cardID, from: from, to: to) {
+            flight = nil
+            hiddenCardID = nil
+            withAnimation(WalletHero.stepAside) { focusedCardID = nil }
+        }
+        withAnimation(WalletHero.flight) { backdropShown = false }
+    }
+
+    /// If a frame was never measured, skip the animation rather than strand a half-open card.
+    private func reset() {
+        selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
+        backdropShown = false; focusedCardID = nil
+    }
+
+    private func face(_ card: Card, _ w: WalletModel) -> CardFace {
+        CardFace(card: card, bankLogo: logo(for: card), spent: w.spent(on: card.id), monthName: w.today.monthKey.shortName)
     }
 
     private var cardHeight: CGFloat { CardFace.height(forWidth: cardWidth) }
@@ -164,7 +196,8 @@ struct WalletView: View {
     /// The Wallet itself never filters by the search text; only the search layer does, so the
     /// Wallet doesn't re-lay out underneath while you type.
     private func makeModel(search: String = "") -> WalletModel {
-        WalletModel(cards: (try? app.ledger.cards()) ?? [], transactions: (try? app.ledger.transactions()) ?? [],
+        let data = app.snapshot()
+        return WalletModel(cards: data.cards, transactions: data.transactions,
                     plans: Features.budgets ? (try? app.ledger.budgetPlans()) ?? [] : [], today: LocalDate(.now, calendar: .current),
                     filter: filter, search: search)
     }
@@ -239,14 +272,10 @@ struct WalletView: View {
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
                 let stepAside = focusedCardID != nil && focusedCardID != card.id
                 Button { open(card.id) } label: {
-                    if flownCardID == card.id {
-                        Color.clear.frame(height: cardHeight)   // the card is flying in the detail layer
-                    } else {
-                        CardFace(card: card, bankLogo: logo(for: card), spent: w.spent(on: card.id), monthName: w.today.monthKey.shortName)
-                            .matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero)
-                            // Swap instantly with the flying copy: no cross-fade, so no flicker.
-                            .transition(.identity)
-                    }
+                    face(card, w)
+                        // Swapped at once for the flying copy, drawn in the same spot.
+                        .opacity(hiddenCardID == card.id ? 0 : 1)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
                 // Like Apple Wallet, the other cards step aside while one is open, so the returning
@@ -342,5 +371,45 @@ private struct CardPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Where the cards are on screen (global), written as they lay out. A plain class, so writing
+/// to it (on every scroll) doesn't redraw the Wallet.
+@MainActor
+final class CardFrames {
+    var stackCards: [String: CGRect] = [:]
+    var detailCard: CGRect?
+}
+
+/// One trip of a card between the stack and the card page.
+struct CardFlight: Identifiable {
+    let id = UUID()
+    let cardID: String
+    let from: CGRect
+    let to: CGRect
+    let onLanded: () -> Void
+}
+
+/// A copy of the card, drawn above everything and moved with plain frame and position changes.
+/// It starts from `from` and animates to `to` from its own `onAppear`, so the start position is
+/// always drawn first however long the main thread is busy.
+private struct FlyingCard: View {
+    let face: CardFace
+    let flight: CardFlight
+    @State private var arrived = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let origin = proxy.frame(in: .global).origin
+            let rect = (arrived ? flight.to : flight.from).offsetBy(dx: -origin.x, dy: -origin.y)
+            face.frame(width: rect.width, height: rect.height).position(x: rect.midX, y: rect.midY)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            withAnimation(WalletHero.flight) { arrived = true } completion: { flight.onLanded() }
+        }
     }
 }

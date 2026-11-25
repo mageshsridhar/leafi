@@ -45,29 +45,14 @@ struct WalletSearchBar: View {
     }
 }
 
-/// IDs and timing for the Wallet's matched-geometry transitions.
+/// The search button's matched-geometry ID, and the timing of the search and card transitions.
 enum WalletHero {
     static let searchID = "search"
-    static func cardID(_ id: String) -> String { "card-\(id)" }
     static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
 
     // Opening a card, and closing it in reverse: the other cards step aside, the card flies,
-    // then the details fade in. Unhurried, eased throughout.
-    static let stepAsideDuration = 0.2
-    static let stepAside = Animation.easeInOut(duration: stepAsideDuration)
-    static let flightDuration = 0.4
-    static let flight = Animation.easeInOut(duration: flightDuration)
-    static let detailsDuration = 0.2
-    static let details = Animation.easeInOut(duration: detailsDuration)
-
-    /// Keeps a removed layer drawn, unchanged, for the length of the flight. It runs on its own
-    /// linear clock, so it ends with the flight rather than when SwiftUI judges the tiny change settled.
-    static var holdDuringFlight: AnyTransition {
-        AnyTransition.modifier(active: Hold(opacity: 0.999), identity: Hold(opacity: 1)).animation(.linear(duration: flightDuration))
-    }
-
-    struct Hold: ViewModifier {
-        let opacity: Double
-        func body(content: Content) -> some View { content.opacity(opacity) }
-    }
+    // then the details fade in. Eased throughout.
+    static let stepAside = Animation.easeInOut(duration: 0.2)
+    static let flight = Animation.easeInOut(duration: 0.4)
+    static let details = Animation.easeInOut(duration: 0.2)
 }
