@@ -53,11 +53,11 @@ enum WalletHero {
 
     // Opening a card, and closing it in reverse: the other cards step aside, the card flies,
     // then the details fade in. Unhurried, eased throughout.
-    static let stepAsideDuration = 0.35
+    static let stepAsideDuration = 0.2
     static let stepAside = Animation.easeInOut(duration: stepAsideDuration)
-    static let flightDuration = 0.6
+    static let flightDuration = 0.4
     static let flight = Animation.easeInOut(duration: flightDuration)
-    static let detailsDuration = 0.3
+    static let detailsDuration = 0.2
     static let details = Animation.easeInOut(duration: detailsDuration)
 
     /// Keeps a removed layer drawn, unchanged, for the length of the flight. It runs on its own
