@@ -50,4 +50,14 @@ enum WalletHero {
     static let searchID = "search"
     static func cardID(_ id: String) -> String { "card-\(id)" }
     static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
+    /// Keeps a removed layer drawn, unchanged, for the length of the flight. It runs on its own
+    /// linear clock: a spring over so tiny a change counts as settled within a frame or two.
+    static var holdDuringFlight: AnyTransition {
+        AnyTransition.modifier(active: Hold(opacity: 0.999), identity: Hold(opacity: 1)).animation(.linear(duration: 0.45))
+    }
+
+    struct Hold: ViewModifier {
+        let opacity: Double
+        func body(content: Content) -> some View { content.opacity(opacity) }
+    }
 }

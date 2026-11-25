@@ -12,6 +12,9 @@ struct WalletView: View {
     @State private var cardWidth: CGFloat = 370
     @State private var addingCard = false
     @State private var selectedCardID: String?
+    /// Set a frame after `selectedCardID`: until then the detail card sits pinned on the stack
+    /// card, so the flight up has a start frame (mirrors the flight home on close).
+    @State private var flownCardID: String?
     /// Stays set until the other cards have stepped back in after a card returns to the stack.
     @State private var focusedCardID: String?
     @State private var searchHeaderHeight: CGFloat = 110
@@ -71,19 +74,23 @@ struct WalletView: View {
             .overlay {
                 if isSearching { searchLayer(wallet) }
             }
+            // The backdrop fades on its own layer; the detail layer itself must not fade, or the
+            // flying card fades with it instead of moving.
+            .overlay {
+                if selectedCardID != nil { Theme.background.ignoresSafeArea().transition(.opacity) }
+            }
             .overlay {
                 if let id = selectedCardID {
-                    ZStack {
-                        Theme.background.ignoresSafeArea().transition(.opacity)
-                        CardDetailView(cardID: id, hero: .init(namespace: hero) {
-                            // The card flies home first; the others step back in once it has landed.
-                            withAnimation(WalletHero.animation) { selectedCardID = nil }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
-                                withAnimation(.easeOut(duration: 0.22)) { focusedCardID = nil }
-                            }
-                        })
-                        .transition(.identity)
-                    }
+                    CardDetailView(cardID: id, hero: .init(namespace: hero, flown: flownCardID == id) {
+                        // The card flies home first; the others step back in once it has landed.
+                        withAnimation(WalletHero.animation) { selectedCardID = nil; flownCardID = nil }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.38) {
+                            withAnimation(.easeOut(duration: 0.22)) { focusedCardID = nil }
+                        }
+                    })
+                    // Appears at once (the card is pinned on the stack card), but on close stays on
+                    // screen for the flight so its card is the one seen flying home.
+                    .transition(.asymmetric(insertion: .identity, removal: WalletHero.holdDuringFlight))
                 }
             }
             .refreshable { await app.refresh() }
@@ -103,6 +110,9 @@ struct WalletView: View {
         withAnimation(.easeIn(duration: 0.18)) { focusedCardID = cardID }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
             withAnimation(WalletHero.animation) { selectedCardID = cardID }
+            DispatchQueue.main.async {
+                withAnimation(WalletHero.animation) { flownCardID = cardID }
+            }
         }
     }
 
@@ -229,7 +239,7 @@ struct WalletView: View {
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
                 let stepAside = focusedCardID != nil && focusedCardID != card.id
                 Button { open(card.id) } label: {
-                    if selectedCardID == card.id {
+                    if flownCardID == card.id {
                         Color.clear.frame(height: cardHeight)   // the card is flying in the detail layer
                     } else {
                         CardFace(card: card, bankLogo: logo(for: card), spent: w.spent(on: card.id), monthName: w.today.monthKey.shortName)
