@@ -5,6 +5,8 @@ Design reference: `Moneta/docs/mockups/screens.html` (all screens) and `Moneta/d
 
 This document bounds v1. Anything not listed under **In scope** is out of scope. A change to scope means editing this document first.
 
+> **Expense tracker mode (2026-11-25).** Moneta is now an expense tracker. Budgets are hidden behind `Features.budgets = false` (`Moneta/App/Features.swift`): no Budgets tab, no budget figures or health colors anywhere, and no budget controls in Transaction detail. The budget code, the stored budget records and the backup format are kept, so turning the flag back on restores sections 8.5, 8.6 and the budget parts of W-1, T-4, T-5 and V-6. Criteria changed for this mode are marked **(expense mode)**.
+
 ---
 
 ## 0. Scope
@@ -12,7 +14,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ### In scope
 - **Moneta**, an iPhone app for one person (the owner), installed from Xcode. The Xcode project, target and display name are all `Moneta`.
 - Linking spending cards and accounts through Plaid.
-- Transactions, monthly budgets with rollover, recurring bills and subscriptions, spending analytics.
+- Transactions, recurring bills and subscriptions, spending analytics. Monthly budgets with rollover are built but hidden (expense mode).
 - Light and dark mode.
 
 ### Out of scope (v1)
@@ -75,7 +77,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **B-4** After a restore, the user is told to re-link cards. Once re-linked, restored edits re-attach to the matching transactions by Plaid transaction ID.
 
 ## 6. Navigation
-- **N-1** There are three tabs, in order: **Wallet** (opens on launch), **Budgets**, **Analytics**.
+- **N-1** **(expense mode)** The tabs, in order: **Wallet** (opens on launch), **Analytics**, **Settings**. With budgets on, **Budgets** sits between Wallet and Analytics.
 - **N-2** Recurring has no tab. It opens from (a) "All recurring ›" under Wallet's Recurring filter and (b) the Upcoming bills widget in Analytics.
 - **N-3** Settings opens from the initials button on Wallet.
 - **N-4** Add account opens from the **+** button on Wallet as a sheet.
@@ -90,7 +92,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 
 ### 7.2 Gradient banner
 - **V-5** The gradient banner appears at the top of **Wallet, Budgets and Analytics**, and on **Budget detail**. It does not appear on any other screen.
-- **V-6** The banner color reflects budget health (see BR-6): **green** = on track, **orange** = spending fast, **red** = over budget. Budget detail uses that category's health; the other screens use overall health.
+- **V-6** **(expense mode)** Wallet and Analytics use a soft, fixed blue glow (the accent) with dark text instead of health colors. With budgets on: the banner color reflects budget health (see BR-6): **green** = on track, **orange** = spending fast, **red** = over budget. Budget detail uses that category's health; the other screens use overall health.
 - **V-7** The banner animates as a **flowing mesh**: a 3×3 `MeshGradient` whose inner points drift slowly by about 8–10% of the banner size, with one full drift cycle taking at least 20 seconds. The motion matches `banner-motion.html` option 1.
 - **V-8** When health changes, the colors cross-fade over about 1.2 s, and the main figure counts to its new value over about 0.7 s.
 - **V-9** With Reduce Motion on, the banner is static and changes are instant.
@@ -106,7 +108,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 
 ## 8. Screens
 ### 8.1 Wallet (home)
-- **W-1** The banner shows the title, Search, + and initials buttons, "**$X spent in {Month}**" (Wallet total, BR-1), and a pill "● **$Y left in budgets** · {health}".
+- **W-1** The banner shows the title, Search, + and initials buttons, "**$X spent in {Month}**" (Wallet total, BR-1), and a pill "● **$Y left in budgets** · {health}". **(expense mode)** Only the spent figure shows; the pinned bar has no budget line.
 - **W-2** Cards are shown as a stack, each overlapping the one above with only its top strip visible; the last card is fully visible. With more than 4 cards the overlap tightens so the stack is never taller than 5 strips plus one full card.
 - **W-3** Tapping a card opens Card detail.
 - **W-4** Filter pills: **All**, **↻ Recurring**, then categories that have spending this month, ordered by amount.
@@ -129,17 +131,17 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **T-2** **Category** can be changed. The change applies to this transaction only, is kept across syncs, and updates budgets immediately.
 - **T-3** **Card** row shows the mini card, nickname and last 4 digits. **Location** row is shown when Plaid provides it.
 - **T-4** The budget card shows the category's remaining amount, with this purchase's share of the bar striped, plus "This purchase used N% of the month's {category} budget". Hidden when the category has no budget.
-- **T-5** **Exclude from budgets** switch, saved per transaction.
+- **T-5** **Exclude from budgets** switch, saved per transaction. **(expense mode)** T-4 and T-5 are hidden.
 - **T-6** **Note**: free text up to 280 characters. It is saved per transaction, shown under the merchant name in lists, found by search (W-7), and included in backups (B-2).
 
-### 8.5 Budgets
+### 8.5 Budgets (hidden in expense mode)
 - **BU-1** The banner shows "**$X left of $Y**" for the month, a segmented bar of spending by category, and "**+$Z rolled in from {last month}**" (or "−$Z"), hidden when it is zero.
 - **BU-2** The month switcher (‹ Nov ›) moves between past months and the current month. Future months are not available.
 - **BU-3** Each category row shows a colored icon, name, rollover chip (+$ green / −$ red), "$spent of $available", the amount left (or "−$N over" in red), a progress bar, and a pace tick (BR-4).
 - **BU-4** "+ New budget" lets the user pick a category without a budget, enter a monthly amount, and choose a rollover mode (default: Roll over all).
 - **BU-5** Tapping a row opens Budget detail.
 
-### 8.6 Budget detail
+### 8.6 Budget detail (hidden in expense mode)
 - **BD-1** The banner shows "{Category} · {Month}", "$N left" (or over), "$spent of $available · $budget budget + $rollover rolled in", a progress bar with a pace tick, and a health pill.
 - **BD-2** **Last 6 months** chart: for each month, available and spent amounts; overspent months are shown in red.
 - **BD-3** **Leftover money** control: *Roll over all* / *Only savings* / *Don't roll* (BR-3). Changes take effect from the current month.
@@ -147,14 +149,14 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 - **BD-5** **Edit** allows changing the monthly amount (takes effect from the current month) and deleting the budget, with confirmation.
 
 ### 8.7 Analytics
-- **A-1** The banner shows "Left to spend · {Month}", the amount, a progress bar with a pace tick, "$N/day for D days" (BR-5) in a pill, and a sparkline of this month's running spending.
+- **A-1** **(expense mode)** The header has the title over a soft blue glow, and a tile with "Spent in {Month}" (Wallet total, BR-1), a segmented bar of spending by category, and the top four categories with amounts (the same breakdown as Card detail).
 - **A-2** Widgets, in a fixed order:
   - **Upcoming bills**: the next 3 bills, plus "{n} subscriptions · $M/mo ›". Tapping it opens Recurring.
   - **This week**: total spending Mon–Sun with daily bars; today is highlighted.
-  - **Top category**: the category with the most spending this month, with a ring showing its share of its budget.
+  - **Top category**: the category with the most spending this month, with a ring showing its share of the month's spending.
   - **By card**: spending split by card for this month.
   - **6 months**: the average of monthly totals over the last 6 months, with bars.
-- **A-3** All widget figures use budgeted spending (BR-2), except **By card** and **6 months**, which use the Wallet total (BR-1).
+- **A-3** **(expense mode)** All figures follow the Wallet total rules (BR-1): every category except transfers, card payments and income.
 
 ### 8.8 Recurring
 - **R-1** Header shows "About **$N** a month in bills & subscriptions" (the sum of active outflow streams, converted to monthly).

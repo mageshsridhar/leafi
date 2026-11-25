@@ -1,12 +1,11 @@
 # Moneta
 
-A personal budgeting app for iPhone. It links your spending cards through Plaid and shows your transactions, monthly budgets with rollover, recurring bills and subscriptions, and spending analytics. It's built for one person and installed from Xcode, not the App Store.
+A personal expense tracker for iPhone. It links your spending cards through Plaid and shows your transactions, recurring bills and subscriptions, and spending analytics. It's built for one person and installed from Xcode, not the App Store.
 
 Named after Moneta, the Roman goddess the word "money" comes from.
 
 - **Wallet:** your cards as a stack, this month's spending, and every transaction by day, with search and filters.
-- **Budgets:** monthly budgets per category with three rollover modes, pace for today, and 6-month history.
-- **Analytics:** left to spend, upcoming bills, this week, top category, by card, and a 6-month view.
+- **Analytics:** spending this month by category, upcoming bills, this week, top category, by card, and a 6-month view.
 - **Recurring:** upcoming bills, subscriptions with price-increase alerts, and income.
 - **Private by design:** all data stays on the phone, protected by Face ID and iOS file protection. It's excluded from iCloud backups, and encrypted export/restore is built in.
 
@@ -43,6 +42,8 @@ xcodebuild test -project Moneta.xcodeproj -scheme Moneta \
 
 Development is test-first, and every change goes through a small pull request. UI changes include screenshots, which are stored on the `pr-assets` branch so they don't bloat `main`.
 
+Budgets (monthly budgets with rollover, pace and health colors) are built but hidden. Set `Features.budgets` in `Moneta/App/Features.swift` to `true` to bring them back; saved budgets are kept either way.
+
 Debug-only launch arguments:
 - `-SampleData`: realistic example data in memory. It never touches the real store and skips the lock. Used for screenshots.
 - `-DesignGallery`: a page of design-system components.
@@ -52,7 +53,7 @@ Debug-only launch arguments:
 | Folder | Contents |
 |---|---|
 | `Moneta/App` | Entry point, `AppModel` (dependencies and shared state), tab shell, debug sample data |
-| `Moneta/Features` | One folder per screen: Wallet, Cards, Transactions, Budgets, Analytics, Recurring, Linking, Settings, Lock, Background |
+| `Moneta/Features` | One folder per screen: Wallet, Cards, Transactions, Budgets (hidden), Analytics, Recurring, Linking, Settings, Lock, Background |
 | `Moneta/DesignSystem` | Shared pieces used everywhere: theme, money format, card face, badges, banner, rows, skeletons |
 | `Moneta/Domain` | Business rules as pure Swift (rollover, pace, health, spending, recurring) |
 | `Moneta/Data` | Storage (SwiftData), Ledger (reads and edits), Plaid client, sync, Keychain, linking, backup, settings |
