@@ -4,29 +4,15 @@ import Foundation
 struct AnalyticsModel {
     let cards: [Card]
     let transactions: [CardTransaction]
-    let plans: [BudgetPlan]
     let today: LocalDate
 
     private var month: MonthKey { today.monthKey }
-    private var excluded: Set<String> { Set(cards.filter { !$0.countsTowardBudgets }.map(\.id)) }
-    private var budgeted: Set<CategoryID> { Set(plans.map(\.category)) }
-    private var book: BudgetBook { BudgetBook(plans: plans, transactions: transactions, excludedAccounts: excluded, today: today) }
 
-    // A-1
-    var totals: BudgetTotals { book.totals(in: month) }
-    var daysLeft: Int { month.numberOfDays - today.day + 1 }
-    var dailyAllowance: Decimal? { totals.left > 0 ? totals.left / Decimal(daysLeft) : nil }
+    // A-1 Header: everything spent this month (BR-1) and how it splits by category.
+    var spent: Decimal { Spending.walletTotal(transactions, in: month) }
+    var breakdown: [Spending.Slice] { Spending.byCategory(transactions, in: month) }
 
-    /// Running budgeted spending at the end of each day so far (A-1 sparkline, BR-2).
-    var runningSpend: [Decimal] {
-        var total: Decimal = 0
-        return (1...today.day).map { day in
-            total += spending(on: LocalDate(year: month.year, month: month.month, day: day))
-            return total
-        }
-    }
-
-    // A-2 This week (Mon–Sun), budgeted spending.
+    // A-2 This week (Mon–Sun), all spending.
     struct Week { let days: [Decimal]; let todayIndex: Int; var total: Decimal { days.reduce(0, +) } }
     var thisWeek: Week {
         let monday = shift(today, by: -(weekdayIndex(today)))
@@ -37,12 +23,12 @@ struct AnalyticsModel {
         return Week(days: days, todayIndex: weekdayIndex(today))
     }
 
-    // A-2 Top category
-    struct Top { let category: CategoryID; let spent: Decimal; let left: Decimal; let carriedIn: Decimal; let share: Double }
+    // A-2 Top category, with its share of the month's spending.
+    struct Top { let category: CategoryID; let spent: Decimal; let share: Double }
     var topCategory: Top? {
-        book.statuses(in: month).max { $0.spent < $1.spent }.map {
-            Top(category: $0.category, spent: $0.spent, left: $0.left, carriedIn: $0.carriedIn, share: Progress.fraction(spent: $0.spent, of: $0.available))
-        }
+        let slices = breakdown
+        let total = slices.reduce(0) { $0 + $1.amount }
+        return slices.first.map { Top(category: $0.category, spent: $0.amount, share: Progress.fraction(spent: $0.amount, of: total)) }
     }
 
     // A-2 By card (Wallet totals, A-3)
@@ -60,7 +46,7 @@ struct AnalyticsModel {
     }
 
     private func spending(on day: LocalDate) -> Decimal {
-        transactions.filter { $0.effectiveDate == day && budgeted.contains($0.category) && !$0.isExcludedFromBudgets && !excluded.contains($0.accountID) }
+        transactions.filter { $0.effectiveDate == day && !CategoryID.nonSpending.contains($0.category) }
             .reduce(0) { $0 + $1.amount }
     }
 

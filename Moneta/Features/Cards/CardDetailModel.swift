@@ -16,15 +16,8 @@ struct CardDetailModel {
     var changeFromLastMonth: Decimal { spentThisMonth - Spending.walletTotal(mine, in: month.previous) }
     var purchaseCount: Int { spendingThisMonth.filter { $0.amount > 0 }.count }
 
-    struct Slice: Hashable { let category: CategoryID; let amount: Decimal }
-
     /// Spending by category this month, largest first, refunds netted.
-    var breakdown: [Slice] {
-        Dictionary(grouping: spendingThisMonth, by: \.category)
-            .map { Slice(category: $0.key, amount: $0.value.reduce(0) { $0 + $1.amount }) }
-            .filter { $0.amount > 0 }
-            .sorted { $0.amount > $1.amount }
-    }
+    var breakdown: [Spending.Slice] { Spending.byCategory(mine, in: month) }
 
     var dayGroups: [DayGroup] { DayGroup.group(mine) }
 }

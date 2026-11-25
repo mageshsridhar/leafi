@@ -88,7 +88,8 @@ struct BannerScreen<Header: View, Content: View>: View {
     static var space: String { "BannerScreen" }
     private static var overscroll: CGFloat { 400 }
 
-    let health: BudgetHealth
+    /// Nil when budgets are off; only the ambient glow supports that.
+    let health: BudgetHealth?
     /// Where the banner stops being solid; it then fades into the background over `fade`.
     var bannerHeight: CGFloat = 300
     var fade: CGFloat = BannerLayout.defaultFade
@@ -109,7 +110,7 @@ struct BannerScreen<Header: View, Content: View>: View {
             .background(alignment: .top) {
                 let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
                 Group {
-                    if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health) }
+                    if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health ?? .onTrack) }
                 }
                     .frame(height: mask.solid + mask.fade)
                     .mask(alignment: .top) {
