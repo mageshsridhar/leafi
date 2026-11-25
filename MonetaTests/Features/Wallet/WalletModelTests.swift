@@ -21,6 +21,12 @@ struct WalletModelTests {
         return WalletModel(cards: cards, transactions: transactions, plans: [plan], today: today, filter: filter, search: search)
     }
 
+    @Test func withoutBudgetsThereIsNoHealth() {
+        let m = WalletModel(cards: cards, transactions: transactions, plans: [], today: today, filter: .all, search: "")
+        #expect(m.health == nil)
+        #expect(m.walletTotal == 220)
+    }
+
     @Test func headerShowsWalletTotalAndBudgetLeft() {
         let m = model()
         #expect(m.walletTotal == 220)

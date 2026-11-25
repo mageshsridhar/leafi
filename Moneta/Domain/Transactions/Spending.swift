@@ -10,6 +10,18 @@ enum Spending {
             .reduce(0) { $0 + $1.amount }
     }
 
+    struct Slice: Hashable, Sendable { let category: CategoryID; let amount: Decimal }
+
+    /// Spending by category in the month (BR-1 rules), largest first, refunds netted.
+    /// Categories that net to zero or less are left out.
+    static func byCategory(_ transactions: [CardTransaction], in month: MonthKey) -> [Slice] {
+        Dictionary(grouping: transactions.filter { $0.effectiveDate.monthKey == month && !CategoryID.nonSpending.contains($0.category) },
+                   by: \.category)
+            .map { Slice(category: $0.key, amount: $0.value.reduce(0) { $0 + $1.amount }) }
+            .filter { $0.amount > 0 }
+            .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : $0.category.rawValue < $1.category.rawValue }
+    }
+
     /// BR-2: spending per budgeted category, skipping excluded transactions and cards
     /// with "Count toward budgets" off. Pending transactions and refunds count.
     static func budgeted(_ transactions: [CardTransaction], in month: MonthKey,

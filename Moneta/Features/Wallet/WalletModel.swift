@@ -39,7 +39,8 @@ struct WalletModel {
             .totals(in: month)
     }
     var budgetsLeft: Decimal { budgetTotals.left }
-    var health: BudgetHealth { budgetTotals.health }
+    /// Nil without budgets: the glow is then a fixed blue tint.
+    var health: BudgetHealth? { plans.isEmpty ? nil : budgetTotals.health }
 
     // MARK: Cards (W-2, V-15)
 

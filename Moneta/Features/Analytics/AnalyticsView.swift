@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Analytics tab: left-to-spend banner and widgets (A-1 to A-3).
+/// Analytics tab: this month's spending by category, then widgets (A-1 to A-3).
 struct AnalyticsView: View {
     @Environment(AppModel.self) private var app
 
@@ -9,11 +9,10 @@ struct AnalyticsView: View {
         let today = LocalDate(.now, calendar: .current)
         let cards = (try? app.ledger.cards()) ?? []
         let streams = (try? app.ledger.recurringStreams()) ?? []
-        let m = AnalyticsModel(cards: cards, transactions: (try? app.ledger.transactions()) ?? [],
-                               plans: (try? app.ledger.budgetPlans()) ?? [], today: today)
+        let m = AnalyticsModel(cards: cards, transactions: (try? app.ledger.transactions()) ?? [], today: today)
         let loading = app.isFirstLoad && cards.isEmpty
         NavigationStack {
-            BannerScreen(health: m.totals.health, bannerHeight: 360) {
+            BannerScreen(health: nil, bannerHeight: 260, ambient: true) {
                 banner(m).skeleton(loading)
             } content: {
                 VStack(spacing: 10) {
@@ -31,23 +30,18 @@ struct AnalyticsView: View {
     }
 
     private func banner(_ m: AnalyticsModel) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center) {
-                Text("Analytics").font(.largeTitle.bold())
-                Spacer()
-                Sparkline(values: m.runningSpend.map { NSDecimalNumber(decimal: $0).doubleValue }).frame(width: 84, height: 32)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Analytics").font(.largeTitle.bold()).padding(.top, 8)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Spent in \(m.today.monthKey.name)").font(.caption).foregroundStyle(Theme.secondaryText)
+                    Text(MoneyFormat.amount(m.spent < 0 ? -m.spent : m.spent)).font(.title.bold()).monospacedDigit()
+                }
+                if !m.breakdown.isEmpty { CategoryBreakdown(slices: m.breakdown) }
             }
-            .padding(.top, 8)
-            Text("Left to spend · \(m.today.monthKey.name)").font(.subheadline).opacity(0.85).padding(.top, 10)
-            RollingAmount(value: m.totals.left, font: .system(size: 70, weight: .semibold))
-            ProgressBar(fraction: Progress.fraction(spent: m.totals.spent, of: m.totals.available),
-                        pace: Progress.fraction(spent: m.totals.pace, of: m.totals.available),
-                        color: .white, track: .white.opacity(0.28), tick: .black.opacity(0.55), height: 8)
-                .padding(.top, 10)
-            if let allowance = m.dailyAllowance {
-                GlassPill(text: "● \(m.totals.health.label.prefix(1).uppercased() + m.totals.health.label.dropFirst()) · \(MoneyFormat.amount(allowance, cents: false))/day for \(m.daysLeft) days")
-                    .padding(.top, 8)
-            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.tileRadius))
         }
     }
 
@@ -102,7 +96,7 @@ struct AnalyticsView: View {
                     }
                 }
             } else {
-                Text("No budgets yet.").font(.footnote).foregroundStyle(Theme.secondaryText)
+                Text("No spending yet.").font(.footnote).foregroundStyle(Theme.secondaryText)
             }
         }
     }
@@ -137,24 +131,5 @@ struct AnalyticsView: View {
             }
             .frame(height: 44, alignment: .bottom)
         }
-    }
-}
-
-/// A small white line chart for banners.
-struct Sparkline: View {
-    let values: [Double]
-    var body: some View {
-        GeometryReader { geo in
-            let peak = max(values.max() ?? 1, 1)
-            Path { p in
-                for (i, v) in values.enumerated() {
-                    let x = values.count > 1 ? geo.size.width * CGFloat(i) / CGFloat(values.count - 1) : 0
-                    let y = geo.size.height * (1 - CGFloat(v / peak))
-                    i == 0 ? p.move(to: CGPoint(x: x, y: y)) : p.addLine(to: CGPoint(x: x, y: y))
-                }
-            }
-            .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-        }
-        .accessibilityHidden(true)
     }
 }
