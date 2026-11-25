@@ -13,6 +13,21 @@ struct SpendingTests {
                         isPending: pending, isExcludedFromBudgets: excluded)
     }
 
+    // MARK: Spending by category
+
+    @Test func byCategoryIsLargestFirstWithRefundsNetted() {
+        let t = [txn(40, .transportation), txn(100), txn(-20), txn(60, .generalMerchandise)]
+        let slices = Spending.byCategory(t, in: nov)
+        #expect(slices.map(\.category) == [.foodAndDrink, .generalMerchandise, .transportation])
+        #expect(slices.map(\.amount) == [80, 60, 40])
+    }
+
+    @Test func byCategorySkipsOtherMonthsNonSpendingAndNetRefunds() {
+        let t = [txn(50), txn(-2940, .income), txn(500, .loanPayments), txn(90, date: "2026-10-31"),
+                 txn(10, .travel), txn(-25, .travel)]
+        #expect(Spending.byCategory(t, in: nov) == [Spending.Slice(category: .foodAndDrink, amount: 50)])
+    }
+
     // MARK: BR-1 wallet total
 
     @Test func walletTotalSumsOutflowsInTheMonth() {
