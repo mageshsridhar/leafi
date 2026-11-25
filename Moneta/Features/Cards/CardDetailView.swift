@@ -5,6 +5,8 @@ struct CardDetailView: View {
     /// Presented as a layer over the Wallet with the card flying in from the stack.
     struct Hero {
         let namespace: Namespace.ID
+        /// False for the first frame: the card stays pinned on the stack card it flies from.
+        var flown = true
         let onClose: () -> Void
     }
 
@@ -14,6 +16,9 @@ struct CardDetailView: View {
     @State private var showingColor = false
     /// The summary and list slide in after the card lands, and out before it flies back.
     @State private var contentShown = false
+    /// While the card flies in it is drawn above the scroll view (a scroll view that has just
+    /// appeared gives the flight no start frame); once it lands it moves into the scroll view.
+    @State private var landed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,12 +28,16 @@ struct CardDetailView: View {
             let model = CardDetailModel(cardID: cardID, transactions: (try? app.ledger.transactions()) ?? [], today: today)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    let face = CardFace(card: card, bankLogo: bankItem(card)?.logoPNG, spent: model.spentThisMonth, monthName: today.monthKey.shortName)
+                    let cardFace = face(card, model, today)
                     if let hero {
-                        face.matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace)
-                            .transition(.identity)
+                        if landed {
+                            cardFace.matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace)
+                                .transition(.identity)
+                        } else {
+                            cardFace.hidden()
+                        }
                     } else {
-                        face
+                        cardFace
                     }
                     if hero == nil || contentShown {
                         VStack(alignment: .leading, spacing: 0) {
@@ -51,6 +60,14 @@ struct CardDetailView: View {
             }
             .background(hero == nil ? Theme.background : .clear)
             .overlay(alignment: .top) {
+                if let hero, !landed {
+                    face(card, model, today).matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace, isSource: hero.flown)
+                        .transition(.identity)
+                        .padding(.horizontal, Theme.gutter)
+                        .padding(.top, 64)
+                }
+            }
+            .overlay(alignment: .top) {
                 if hero != nil { heroBar(card).opacity(contentShown ? 1 : 0) }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -64,7 +81,12 @@ struct CardDetailView: View {
             }
             .onAppear {
                 guard hero != nil else { return }
-                withAnimation(.easeOut(duration: 0.3).delay(0.18)) { contentShown = true }
+                // Mirrors closing: the card lands first, then the summary and list come in.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    var still = Transaction(); still.disablesAnimations = true
+                    withTransaction(still) { landed = true }
+                    withAnimation(.easeOut(duration: 0.25)) { contentShown = true }
+                }
             }
             .sheet(isPresented: $showingColor) {
                 CardColorSheet(card: card, bankColor: bankItem(card)?.primaryColorHex, onRemoved: { close() }).presentationDetents([.medium, .large])
@@ -72,6 +94,10 @@ struct CardDetailView: View {
         } else {
             ContentUnavailableView("Card not found", systemImage: "creditcard")
         }
+    }
+
+    private func face(_ card: Card, _ model: CardDetailModel, _ today: LocalDate) -> CardFace {
+        CardFace(card: card, bankLogo: bankItem(card)?.logoPNG, spent: model.spentThisMonth, monthName: today.monthKey.shortName)
     }
 
     /// Back and options for the hero layer (the Wallet hides its navigation bar).
