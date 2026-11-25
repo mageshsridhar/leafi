@@ -164,7 +164,7 @@ struct WalletView: View {
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow(font: .largeTitle.bold()).padding(.top, 8)
-            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
+            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, breakdown: w.breakdown, topShares: w.topShares)
         }
     }
 

@@ -49,10 +49,17 @@ struct WalletModel {
     }
 
     /// This month's spending by category, largest first: the summary tile's bar.
-    var breakdown: [Spending.Slice] { [] }
+    var breakdown: [Spending.Slice] { Spending.byCategory(transactions, in: month) }
 
     /// The three largest categories with whole-number percents: the summary tile's legend.
-    var topShares: [Share] { [] }
+    var topShares: [Share] {
+        let total = breakdown.reduce(Decimal(0)) { $0 + $1.amount }
+        guard total > 0 else { return [] }
+        return breakdown.prefix(3).map { slice in
+            let percent = NSDecimalNumber(decimal: slice.amount / total * 100).doubleValue.rounded()
+            return Share(category: slice.category, percent: Int(percent))
+        }
+    }
 
     // MARK: Cards (W-2, V-15)
 
