@@ -61,7 +61,8 @@ struct CardDetailView: View {
             .background(hero == nil ? Theme.background : .clear)
             .overlay(alignment: .top) {
                 if let hero, !landed {
-                    face(card, model, today).matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace, isSource: hero.flown)
+                    // While pinned on the stack card, that card's shadow is the one showing.
+                    face(card, model, today, shadow: hero.flown).matchedGeometryEffect(id: WalletHero.cardID(card.id), in: hero.namespace, isSource: hero.flown)
                         .transition(.identity)
                         .padding(.horizontal, Theme.gutter)
                         .padding(.top, 64)
@@ -96,8 +97,8 @@ struct CardDetailView: View {
         }
     }
 
-    private func face(_ card: Card, _ model: CardDetailModel, _ today: LocalDate) -> CardFace {
-        CardFace(card: card, bankLogo: bankItem(card)?.logoPNG, spent: model.spentThisMonth, monthName: today.monthKey.shortName)
+    private func face(_ card: Card, _ model: CardDetailModel, _ today: LocalDate, shadow: Bool = true) -> CardFace {
+        CardFace(card: card, bankLogo: bankItem(card)?.logoPNG, spent: model.spentThisMonth, monthName: today.monthKey.shortName, showsShadow: shadow)
     }
 
     /// Back and options for the hero layer (the Wallet hides its navigation bar).

@@ -7,6 +7,8 @@ struct CardFace: View {
     let spent: Decimal
     let monthName: String
     var showsSpending = true
+    /// Off while a flying copy sits on top of the original, so the two shadows don't stack.
+    var showsShadow = true
 
     /// Real payment cards are 85.60 × 53.98 mm (ISO/IEC 7810 ID-1), a 1.586:1 ratio.
     static let aspectRatio: CGFloat = 1.586
@@ -56,7 +58,9 @@ struct CardFace: View {
         .overlay {
             if style.needsOutline { RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }
         }
-        .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
+        .shadow(color: .black.opacity(showsShadow ? (style.needsOutline ? 0.12 : 0.25) : 0), radius: 12, y: -4)
+        // Switch at once: a fade would dim the shadow while the original's has already gone.
+        .transaction(value: showsShadow) { $0.animation = nil }
         .accessibilityElement(children: .combine)
         .accessibilityLabel({ let c = SpendText.cardCaption(spent, month: monthName); return "\(card.name), \(card.bankName), \(c.0) \(c.1)" }())
     }
