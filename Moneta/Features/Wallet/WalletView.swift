@@ -570,7 +570,7 @@ struct WalletView: View {
     private var emptyState: some View {
         Button(action: onAddAccount) { EmptyCardPrompt() }
             .buttonStyle(CardPressStyle())
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.7 }
+            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.86 }
     }
 }
 
