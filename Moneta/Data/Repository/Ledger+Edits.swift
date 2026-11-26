@@ -47,15 +47,6 @@ extension Ledger {
         try context.save()
     }
 
-    /// Like a recently used card: the card just opened goes to the front of the Wallet stack
-    /// (the last one drawn). Uses the card's saved sort order, which backups already carry.
-    func bringToFront(_ cardID: String) throws {
-        let cards = try cards()
-        guard cards.last?.id != cardID, cards.contains(where: { $0.id == cardID }) else { return }
-        try settings(for: cardID).sortOrder = (cards.map(\.sortOrder).max() ?? 0) + 1
-        try context.save()
-    }
-
     // MARK: Budgets (BU-4, BD-3, BD-5)
 
     func createBudget(_ category: CategoryID, amount: Decimal, mode: RolloverMode, startingIn month: MonthKey) throws {

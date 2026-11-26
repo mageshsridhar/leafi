@@ -57,24 +57,6 @@ struct LedgerWriteTests {
         #expect(try ledger.cards().first?.name == "Card")
     }
 
-    @Test func anOpenedCardMovesToTheFrontOfTheStack() throws {
-        context.insert(AccountRecord(accountID: "acc2", itemID: "item", name: "Other", mask: "2", type: "credit"))
-        let manual = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#000000")
-        #expect(try ledger.cards().map(\.id) == ["acc", manual, "acc2"])   // same order, so by name
-        try ledger.bringToFront("acc")
-        #expect(try ledger.cards().map(\.id) == [manual, "acc2", "acc"])   // the front card is the last one drawn
-        try ledger.bringToFront(manual)
-        #expect(try ledger.cards().map(\.id) == ["acc2", "acc", manual])
-    }
-
-    @Test func theFrontCardStaysPut() throws {
-        context.insert(AccountRecord(accountID: "acc2", itemID: "item", name: "Other", mask: "2", type: "credit"))
-        try ledger.bringToFront("acc2")
-        let order = try ledger.cards().map(\.sortOrder)
-        try ledger.bringToFront("acc2")
-        #expect(try ledger.cards().map(\.sortOrder) == order)
-    }
-
     @Test func createsAndUpdatesABudgetFromAMonth() throws {
         try ledger.createBudget(.foodAndDrink, amount: 500, mode: .rollOverAll, startingIn: MonthKey(year: 2026, month: 6))
         try ledger.updateBudget(.foodAndDrink, amount: 300, from: nov)
