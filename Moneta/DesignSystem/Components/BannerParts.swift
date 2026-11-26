@@ -95,6 +95,8 @@ struct BannerScreen<Header: View, Content: View>: View {
     var fade: CGFloat = BannerLayout.defaultFade
     /// A soft health glow with dark text (Wallet) instead of the vivid banner with white text.
     var ambient = false
+    /// Fades the glow out (the Wallet does while a card is open over it).
+    var glowHidden = false
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
@@ -125,6 +127,7 @@ struct BannerScreen<Header: View, Content: View>: View {
                     }
                     .padding(.horizontal, -Theme.gutter)
                     .offset(y: -Self.overscroll)
+                    .opacity(glowHidden ? 0 : 1)
                     .animation(.smooth(duration: 0.45), value: bannerHeight)
                     .animation(.smooth(duration: 0.45), value: fade)
             }

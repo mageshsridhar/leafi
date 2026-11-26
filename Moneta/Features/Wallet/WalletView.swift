@@ -18,7 +18,8 @@ struct WalletView: View {
     /// The card page shows its own card (the copy has landed).
     @State private var landedCardID: String?
     @State private var flight: CardFlight?
-    @State private var backdropShown = false
+    /// Everything but the open card has drifted away (up above the card, down below it), blurred and faded.
+    @State private var screenAway = false
     @State private var frames = CardFrames()
     /// The other cards are tucked behind this one (they slide to its place, underneath it).
     @State private var focusedCardID: String?
@@ -40,9 +41,11 @@ struct WalletView: View {
         let wallet = makeModel()
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
-            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true) {
-                header(wallet).skeleton(loading)
+            BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
+                         glowHidden: screenAway) {
+                header(wallet).skeleton(loading).away(screenAway, drift: -WalletHero.drift)
             } content: {
+                Group {
                 if let message = app.syncMessage {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote).padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -51,6 +54,8 @@ struct WalletView: View {
                 if let notice = NeedsAttention(cards: wallet.cards) {
                     NeedsAttentionNotice(notice: notice) { open(notice.firstCard.id) }
                 }
+                }
+                .away(screenAway, drift: -WalletHero.drift)
                 if wallet.cards.isEmpty && !loading {
                     emptyState
                 } else {
@@ -60,13 +65,16 @@ struct WalletView: View {
                                 stackTop = $0.minY + 16
                                 cardWidth = $0.width
                             }
-                        pills(wallet).padding(.top, 14)
-                            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
-                        if filter == .recurring {
-                            comingUp(wallet)
-                        } else {
-                            list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                        Group {
+                            pills(wallet).padding(.top, 14)
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
+                            if filter == .recurring {
+                                comingUp(wallet)
+                            } else {
+                                list(loading ? Placeholder.wallet : wallet).skeleton(loading)
+                            }
                         }
+                        .away(screenAway, drift: WalletHero.drift)
                     }
                 }
             }
@@ -77,17 +85,13 @@ struct WalletView: View {
                     if pinned { pinnedBar(wallet).transition(.opacity) } else { pinnedBar(wallet).hidden() }
                 }
                 .animation(.easeOut(duration: 0.15), value: pinned)
+                .away(screenAway, drift: -WalletHero.drift)
             }
             // Search and card detail open as layers above the Wallet, so the Wallet never re-lays out
             // underneath them and the matched elements (search button, tapped card) can fly smoothly.
             .accessibilityHidden(isSearching || selectedCardID != nil)
             .overlay {
                 if isSearching { searchLayer(wallet) }
-            }
-            // The backdrop fades on its own layer; the detail layer itself must not fade, or the
-            // flying card fades with it instead of moving.
-            .overlay {
-                if backdropShown { Theme.background.ignoresSafeArea().transition(.opacity) }
             }
             .overlay {
                 if let id = selectedCardID {
@@ -135,7 +139,7 @@ struct WalletView: View {
             flight = nil
             landedCardID = cardID
         }
-        withAnimation(WalletHero.flight) { backdropShown = true }
+        withAnimation(WalletHero.flight) { screenAway = true }
     }
 
     /// Mirrors opening: the card page has faded its details; the copy flies home, then the others
@@ -157,13 +161,13 @@ struct WalletView: View {
             othersFaded = false   // behind the card, so no fade is needed
             withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
         }
-        withAnimation(WalletHero.flight) { backdropShown = false }
+        withAnimation(WalletHero.flight) { screenAway = false }
     }
 
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        backdropShown = false; focusedCardID = nil; liftedCardID = nil; othersFaded = false
+        screenAway = false; focusedCardID = nil; liftedCardID = nil; othersFaded = false
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -433,5 +437,12 @@ private struct FlyingCard: View {
         .onAppear {
             withAnimation(WalletHero.flight) { arrived = true } completion: { flight.onLanded() }
         }
+    }
+}
+
+private extension View {
+    /// While a card is open, the rest of the Wallet drifts away from it, blurs and fades.
+    func away(_ away: Bool, drift: CGFloat) -> some View {
+        offset(y: away ? drift : 0).blur(radius: away ? 12 : 0).opacity(away ? 0 : 1)
     }
 }
