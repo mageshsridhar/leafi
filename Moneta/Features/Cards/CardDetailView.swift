@@ -9,6 +9,9 @@ struct CardDetailView: View {
         let cardShown: Bool
         /// The summary, list and buttons; they come in while the card is still flying.
         let contentShown: Bool
+        /// On the way home everything but the card leaves the screen the way the Wallet's own
+        /// content does: the buttons up and out the top, the summary and list down and out the bottom.
+        var leaving = false
         /// The card's frame on screen (global), the flight's destination and the start of the way back.
         let onCardFrame: (CGRect) -> Void
         let onClose: () -> Void
@@ -21,6 +24,8 @@ struct CardDetailView: View {
     @State private var showingColor = false
     /// How far the page is being swiped back from the left edge.
     @State private var swipe: CGFloat = 0
+    @State private var pageHeight: CGFloat = 900
+    private var leaving: Bool { hero?.leaving ?? false }
     private var contentShown: Bool { hero?.contentShown ?? true }
     @Environment(\.dismiss) private var dismiss
 
@@ -51,6 +56,8 @@ struct CardDetailView: View {
                             }
                         }
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 30)))
+                        .offset(y: leaving ? pageHeight : 0)
+                        .blur(radius: leaving ? 12 : 0)
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
@@ -59,8 +66,13 @@ struct CardDetailView: View {
             }
             .background(hero == nil ? Theme.background : .clear)
             .overlay(alignment: .top) {
-                if hero != nil { heroBar(card).opacity(contentShown ? 1 : 0) }
+                if hero != nil {
+                    heroBar(card).opacity(contentShown ? 1 : 0)
+                        .offset(y: leaving ? -pageHeight : 0)
+                        .blur(radius: leaving ? 12 : 0)
+                }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
             // Swiping from the left edge drags the page with the finger; let go far enough (or fast
             // enough) and the card flies home from wherever it is, otherwise the page springs back.
             .offset(x: swipe)
