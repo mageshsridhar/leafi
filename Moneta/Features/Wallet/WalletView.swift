@@ -344,9 +344,9 @@ struct WalletView: View {
             }
         }
         .padding(.horizontal, Theme.gutter)
-        // Level with the moved-down summary and scrolling up with it until it reaches the top (then
-        // it stays there, beside the pinned filters); on a card page it rises to the top with the flight.
-        .modifier(RidesWithScroll(scroll: scroll, inset: showsNature && !onCard ? NatureLayout.contentInset : 0))
+        // Level with the (moved-down) summary and scrolling away with it; on a card page it stays at
+        // the top as the card's options button, rising there with the flight.
+        .modifier(RidesWithScroll(scroll: scroll, inset: showsNature && !onCard ? NatureLayout.contentInset : 0, follows: !onCard))
     }
 
     /// A nav button's glyph, sized to the 44 pt glass circle around it.
@@ -359,7 +359,7 @@ struct WalletView: View {
     }
 
     /// The filter pills (and the budget line, with budgets on), pinned once the pills scroll up to
-    /// the top. On the Wallet tab they leave room for the add button floating at the right.
+    /// the top. They run the full width: the add button scrolls away with the summary.
     private func pinnedBar(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if !w.plans.isEmpty {
@@ -367,17 +367,6 @@ struct WalletView: View {
                     .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).monospacedDigit()
             }
             pills(w)
-                // On the Wallet tab the row fades out just before the add button instead of
-                // running on under its glass.
-                .mask {
-                    if isSearchTab { Rectangle().padding(.trailing, -Theme.gutter) } else {
-                        HStack(spacing: 0) {
-                            Rectangle().padding(.leading, -Theme.gutter)
-                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 20)
-                        }
-                    }
-                }
-                .padding(.trailing, isSearchTab ? 0 : BannerButton.hitSize + 8)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pinnedPillsTop = $0 }
         }
         .padding(.horizontal, Theme.gutter)
@@ -720,13 +709,15 @@ private struct NatureBackdrop: View {
     }
 }
 
-/// Moves the add button up with the scrolling summary, from `inset` down to the top.
+/// Keeps the add button beside the summary: `inset` down from the top, moving with the page as it
+/// scrolls (off the top, or down with a pull to refresh) while `follows` is on.
 private struct RidesWithScroll: ViewModifier {
     let scroll: WalletScroll
     let inset: CGFloat
+    let follows: Bool
 
     func body(content: Content) -> some View {
-        content.padding(.top, max(0, inset - scroll.offset))
+        content.padding(.top, inset).offset(y: follows ? -scroll.offset : 0)
     }
 }
 
