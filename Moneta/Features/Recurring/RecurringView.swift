@@ -16,8 +16,8 @@ struct RecurringView: View {
             Section {
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
-                    (Text("About ") + Text(MoneyFormat.amount(Recurring.monthlyTotal(streams), cents: false)).fontWeight(.semibold).foregroundColor(.primary)
-                        + Text(" a month in bills & subscriptions")).font(.subheadline).foregroundStyle(Theme.secondaryText)
+                    Text("About \(Text(MoneyFormat.amount(Recurring.monthlyTotal(streams), cents: false)).fontWeight(.semibold).foregroundStyle(.primary)) a month in bills & subscriptions")
+                        .font(.subheadline).foregroundStyle(Theme.secondaryText)
                     Picker("View", selection: $segment) { ForEach(Segment.allCases, id: \.self) { Text($0.rawValue) } }
                         .pickerStyle(.segmented).padding(.top, 8)
                 }

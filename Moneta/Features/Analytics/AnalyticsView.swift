@@ -121,7 +121,7 @@ struct AnalyticsView: View {
         let six = m.sixMonths
         let peak = six.months.max() ?? 0
         return WidgetTile(title: "6 months") {
-            (Text(MoneyFormat.amount(six.average, cents: false)).font(.title3.bold()) + Text(" avg").font(.caption).foregroundColor(Theme.secondaryText))
+            Text("\(Text(MoneyFormat.amount(six.average, cents: false)).font(.title3.bold()))\(Text(" avg").font(.caption).foregroundStyle(Theme.secondaryText))")
                 .monospacedDigit()
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(Array(six.months.enumerated()), id: \.offset) { i, v in

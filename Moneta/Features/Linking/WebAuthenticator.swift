@@ -28,6 +28,9 @@ final class WebAuthenticator: NSObject, WebAuthenticating, ASWebAuthenticationPr
 
     @MainActor
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first ?? ASPresentationAnchor()
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let window = scenes.compactMap(\.keyWindow).first { return window }
+        // No key window (shouldn't happen while the app is in front): a new window on its scene.
+        return ASPresentationAnchor(windowScene: scenes.first!)
     }
 }
