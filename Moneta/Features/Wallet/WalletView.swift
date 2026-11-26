@@ -5,8 +5,6 @@ struct WalletView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter: WalletFilter = .all
-    @State private var search = ""
-    @State private var isSearching = false
     @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
     /// Measured top and width of the card stack, in BannerScreen's space.
     @State private var stackTop: CGFloat = 200
@@ -48,23 +46,33 @@ struct WalletView: View {
     @State private var detailsShown = false
     /// The card page's details are leaving the screen with the card on its way home.
     @State private var detailsLeaving = false
-    @State private var searchHeaderHeight: CGFloat = 110
-    @Namespace private var hero
     @Namespace private var glass
     @State private var addingExpense = false
     /// Screen positions of the scrolling filter pills and the pinned bar's pills.
     @State private var pillsTop: CGFloat = .infinity
     @State private var pinnedPillsTop: CGFloat = 0
+    /// Set for the Search tab: the same Wallet, searching. As it appears the summary and cards
+    /// slide up and away, the list rises and the filters stay pinned at the top; the system's glass
+    /// search field sits above the keyboard.
+    var searchText: Binding<String>? = nil
     var onAddAccount: () -> Void = {}
+    /// Search tab only: the summary and cards have slid away.
+    @State private var collapsed = false
+
+    private var isSearchTab: Bool { searchText != nil }
+    private var query: String { searchText?.wrappedValue ?? "" }
 
     var body: some View {
         let _ = app.revision
-        let wallet = makeModel()
+        let wallet = makeModel(search: query)
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
                          glowHidden: screenAway) {
-                header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
+                if !collapsed {
+                    header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             } content: {
                 Group {
                 if let message = app.syncMessage {
@@ -81,11 +89,14 @@ struct WalletView: View {
                     emptyState
                 } else {
                     Group {
-                        stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)) } action: {
-                                stackTop = $0.minY + 16
-                                cardWidth = $0.width
-                            }
+                        if !collapsed {
+                            stack(loading ? Placeholder.wallet : wallet).padding(.top, 16).skeleton(loading)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BannerScreen<EmptyView, EmptyView>.space)) } action: {
+                                    stackTop = $0.minY + 16
+                                    cardWidth = $0.width
+                                }
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
                         Group {
                             pills(wallet).padding(.top, 14)
                                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
@@ -108,7 +119,7 @@ struct WalletView: View {
             // lazy, so blurring it directly would redraw every transaction off screen each frame.
             .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             .overlay(alignment: .top) {
-                let pinned = !isSearching && !wallet.cards.isEmpty && WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop)
+                let pinned = !wallet.cards.isEmpty && (collapsed || WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop))
                 // Always laid out so its pill row can be measured; hidden (also from VoiceOver) until pinned.
                 Group {
                     if pinned { pinnedBar(wallet).transition(.opacity) } else { pinnedBar(wallet).hidden() }
@@ -117,12 +128,9 @@ struct WalletView: View {
                 .away(screenAway, drift: -drift, fades: reduceMotion)
                 .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             }
-            // Search and card detail open as layers above the Wallet, so the Wallet never re-lays out
-            // underneath them and the matched elements (search button, tapped card) can fly smoothly.
-            .accessibilityHidden(isSearching || selectedCardID != nil)
-            .overlay {
-                if isSearching { searchLayer(wallet) }
-            }
+            // The card page opens as a layer above the Wallet, so the Wallet never re-lays out
+            // underneath it and the tapped card can fly smoothly.
+            .accessibilityHidden(selectedCardID != nil)
             .overlay {
                 if let id = selectedCardID {
                     CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id, contentShown: detailsShown, leaving: detailsLeaving, optionsRequest: cardOptionsRequest,
@@ -142,7 +150,7 @@ struct WalletView: View {
                         .blur(radius: screenAway && !reduceMotion ? 12 : 0)
                 }
             }
-            .overlay(alignment: .top) { navBar }
+            .overlay(alignment: .top) { if !isSearchTab { navBar } }
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingCard) { AddManualCardSheet() }
@@ -150,10 +158,17 @@ struct WalletView: View {
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
             .navigationDestination(for: RecurringRoute.self) { _ in RecurringView() }
+            .modifier(SearchField(text: searchText))
         }
+        // The Search tab: the summary and cards slide up as it appears; back in place next time.
+        .onAppear {
+            guard isSearchTab else { return }
+            collapsed = false
+            DispatchQueue.main.async { withAnimation(reduceMotion ? WalletHero.crossfade : WalletHero.flight) { collapsed = true } }
+        }
+        .onDisappear { if isSearchTab { collapsed = false } }
     }
 
-    private var searchAnimation: Animation { reduceMotion ? WalletHero.crossfade : WalletHero.animation }
     /// How far the rest of the Wallet travels while a card is open: a full screen, so it leaves the
     /// frame. Nothing moves with Reduce Motion.
     private var drift: CGFloat { reduceMotion ? 0 : screenHeight }
@@ -238,44 +253,7 @@ struct WalletView: View {
                                            stripOffset: WalletModel.stackOffset(cardCount: count, base: stripHeight), cardHeight: cardHeight)
     }
 
-    /// Full-screen search above the Wallet: pinned bar and count, results scrolling beneath.
-    private func searchLayer(_ wallet: WalletModel) -> some View {
-        var w = wallet
-        w.search = search
-        w.filter = .all
-        let count = w.dayGroups.reduce(0) { $0 + $1.transactions.count }
-        return ZStack(alignment: .top) {
-            Theme.background
-                .overlay(alignment: .top) {
-                    // Glow only behind the search bar, then fading into the background.
-                    AmbientGlow(health: w.health)
-                        .frame(height: searchHeaderHeight + 70)
-                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
-                                             startPoint: .top, endPoint: .bottom))
-                }
-                .ignoresSafeArea()
-                .transition(.opacity)
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 10) {
-                    WalletSearchBar(text: $search, namespace: hero) { withAnimation(searchAnimation) { search = ""; isSearching = false } }
-                    Text(search.isEmpty ? "Search all transactions" : WalletSearch.resultText(count: count))
-                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText)
-                        .transition(.opacity)
-                }
-                .padding(.horizontal, Theme.gutter).padding(.top, 8).padding(.bottom, 12)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { searchHeaderHeight = $0 }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) { if !search.isEmpty { list(w) } }
-                        .padding(.horizontal, Theme.gutter).padding(.bottom, 24)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .transition(.opacity)
-            }
-        }
-    }
-
-    /// The Wallet itself never filters by the search text; only the search layer does, so the
-    /// Wallet doesn't re-lay out underneath while you type.
+    /// The Wallet tab passes no search text; the Search tab passes what's typed.
     private func makeModel(search: String = "") -> WalletModel {
         let data = app.snapshot()
         return WalletModel(cards: data.cards, transactions: data.transactions,
@@ -286,25 +264,23 @@ struct WalletView: View {
     // MARK: Header (W-1)
 
     private func header(_ w: WalletModel, showsSummary: Bool) -> some View {
+        // No title: the month's spending is the first thing on the screen. Room is kept on the
+        // right for the add button, which floats there.
         VStack(alignment: .leading, spacing: 12) {
-            titleRow(font: .largeTitle.bold())
-            // Nothing to sum before any card is added.
+            // Nothing to sum before any card is added; the row still holds the add button's place.
             if showsSummary {
                 WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey)
+                    .padding(.trailing, BannerButton.hitSize + 8)
+            } else {
+                Color.clear.frame(height: BannerButton.hitSize)
             }
         }
     }
 
-    /// Just the title. The buttons live in `navBar`, which stays put while the title moves.
-    private func titleRow(font: Font) -> some View {
-        Text(AppInfo.displayName).font(font)
-            .frame(maxWidth: .infinity, minHeight: BannerButton.hitSize, alignment: .leading)
-    }
-
     /// The buttons at the top, fixed in place over the Wallet and the card page, in Liquid Glass.
-    /// Opening a card, search melts into the add button (the system's own glass merge) and add turns
-    /// into the card's options button, while back grows out of the glass on the left; only the title
-    /// and the content move. Closing runs it in reverse. With Reduce Motion the glass fades instead.
+    /// (Search is its own button in the tab bar.) Opening a card, add turns into the card's options
+    /// button and back grows out of the glass on the left; only the content moves. Closing runs it
+    /// in reverse. With Reduce Motion the glass fades instead.
     private var navBar: some View {
         let onCard = screenAway && selectedCardID != nil
         let glassTransition: GlassEffectTransition = reduceMotion ? .materialize : .matchedGeometry
@@ -319,15 +295,6 @@ struct WalletView: View {
                 }
                 Spacer()
                 HStack(spacing: 8) {
-                    if !onCard && !isSearching {
-                        Button { withAnimation(searchAnimation) { isSearching = true } } label: { navGlyph("magnifyingglass") }
-                            .glassEffect(.regular.interactive(), in: .circle)
-                            .glassEffectID("search", in: glass)
-                            .glassEffectTransition(glassTransition)
-                            // The search field grows out of this button.
-                            .matchedGeometryEffect(id: WalletHero.searchID, in: hero, isSource: !reduceMotion)
-                            .accessibilityLabel("Search")
-                    }
                     Group {
                         if onCard {
                             Button { cardOptionsRequest += 1 } label: { navGlyph("ellipsis") }
@@ -348,7 +315,6 @@ struct WalletView: View {
             }
         }
         .padding(.horizontal, Theme.gutter)
-        .opacity(isSearching ? 0 : 1)
     }
 
     /// A nav button's glyph, sized to the 44 pt glass circle around it.
@@ -360,15 +326,16 @@ struct WalletView: View {
             .contentShape(Circle())
     }
 
-    /// Compact title, one-line summary and filter pills, pinned once the pills scroll up to it.
+    /// The filter pills (and the budget line, with budgets on), pinned once the pills scroll up to
+    /// the top. On the Wallet tab they leave room for the add button floating at the right.
     private func pinnedBar(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            titleRow(font: .title2.bold())
             if !w.plans.isEmpty {
                 Text(WalletHeader.pinnedSummary(spent: w.walletTotal, left: w.budgetsLeft))
                     .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).monospacedDigit()
             }
             pills(w)
+                .padding(.trailing, isSearchTab ? 0 : BannerButton.hitSize + 8)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pinnedPillsTop = $0 }
         }
         .padding(.horizontal, Theme.gutter)
@@ -532,7 +499,7 @@ struct WalletView: View {
     @ViewBuilder private func list(_ w: WalletModel) -> some View {
         let groups = w.dayGroups
         if groups.isEmpty {
-            Text(search.isEmpty ? "No transactions yet." : "Nothing matches “\(search)”.").foregroundStyle(Theme.secondaryText)
+            Text(query.isEmpty ? "No transactions yet." : "Nothing matches “\(query)”.").foregroundStyle(Theme.secondaryText)
                 .frame(maxWidth: .infinity).padding(.vertical, 24)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius)).padding(.top, 10)
         }
@@ -685,3 +652,15 @@ private extension View {
     }
 }
 
+
+/// Adds the system search field for the Search tab (glass, above the keyboard on iOS 26).
+private struct SearchField: ViewModifier {
+    let text: Binding<String>?
+    func body(content: Content) -> some View {
+        if let text {
+            content.searchable(text: text, prompt: Text("Starbucks, 12.50, dinner"))
+        } else {
+            content
+        }
+    }
+}

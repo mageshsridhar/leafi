@@ -16,17 +16,27 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// A tab in the bar: one of the app's screens, or the search button that sits apart from them.
+enum RootTab: Hashable {
+    case app(AppTab)
+    case search
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var tab: AppTab = .wallet
+    @State private var tab: RootTab = .app(.wallet)
+    @State private var query = ""
     @State private var addingAccount = false
 
     var body: some View {
         TabView(selection: $tab) {
             ForEach(AppTab.visible(budgets: Features.budgets)) { tab in
-                screen(for: tab)
-                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
-                    .tag(tab)
+                Tab(tab.title, systemImage: tab.symbol, value: RootTab.app(tab)) { screen(for: tab) }
+            }
+            // The system search tab: its own glass button in the tab bar, and a glass search field
+            // above the keyboard. It searches the Wallet's transactions.
+            Tab(value: RootTab.search, role: .search) {
+                WalletView(searchText: $query, onAddAccount: { addingAccount = true })
             }
         }
         .tint(Theme.accent)
