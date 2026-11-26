@@ -35,7 +35,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ---
 
 ## 1. Platform and distribution
-- **P-1** Runs on iPhone only, iOS 18.0 or later. iPad is not a supported destination.
+- **P-1** Runs on iPhone only, iOS 26.0 or later (Liquid Glass). iPad is not a supported destination.
 - **P-2** Built with SwiftUI and SwiftData. No third-party analytics or tracking SDKs.
 - **P-3** Installs and runs when signed with a free Apple ID (Personal Team). The app uses no capability that requires a paid account: no push, associated domains, or App Groups.
 - **P-4** Reinstalling from Xcode over an existing install keeps all app data.

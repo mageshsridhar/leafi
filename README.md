@@ -13,7 +13,7 @@ The scope and rules are in [`docs/acceptance-criteria.md`](docs/acceptance-crite
 
 ## Setup
 
-Requirements: Xcode 27+, iOS 18+ on the phone, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+Requirements: Xcode 27+, iOS 26+ on the phone, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
 
 ```sh
 xcodegen generate     # creates Moneta.xcodeproj from project.yml (not committed)

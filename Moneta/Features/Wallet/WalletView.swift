@@ -50,6 +50,7 @@ struct WalletView: View {
     @State private var detailsLeaving = false
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
+    @Namespace private var glass
     @State private var addingExpense = false
     /// Screen positions of the scrolling filter pills and the pinned bar's pills.
     @State private var pillsTop: CGFloat = .infinity
@@ -297,49 +298,37 @@ struct WalletView: View {
             .frame(maxWidth: .infinity, minHeight: BannerButton.hitSize, alignment: .leading)
     }
 
-    /// The buttons at the top, fixed in place over the Wallet and the card page. Opening a card,
-    /// search melts into the add button, which turns into the card's options button, and a back
-    /// button appears; only the title and the content move. Closing runs it in reverse.
+    /// The buttons at the top, fixed in place over the Wallet and the card page, in Liquid Glass.
+    /// Opening a card, search melts into the add button (the system's own glass merge) and add turns
+    /// into the card's options button, while back grows out of the glass on the left; only the title
+    /// and the content move. Closing runs it in reverse. With Reduce Motion the glass fades instead.
     private var navBar: some View {
         let onCard = screenAway && selectedCardID != nil
-        return HStack(spacing: 0) {
-            if onCard {
-                Button { if let id = selectedCardID { close(id) } } label: { BannerButtonLabel(systemImage: "chevron.left", onLight: true) }
-                    .accessibilityLabel("Back")
-                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
-            }
-            Spacer()
-            ZStack {
-                if reduceMotion {
-                    HStack(spacing: 4) {
-                        Circle().fill(Theme.surface).frame(width: BannerButton.visualSize).frame(width: BannerButton.hitSize).opacity(onCard ? 0 : 1)
-                        Circle().fill(Theme.surface).frame(width: BannerButton.visualSize).frame(width: BannerButton.hitSize)
-                    }
-                } else {
-                    LiquidPair(merge: onCard ? 1 : 0).allowsHitTesting(false)
+        let glassTransition: GlassEffectTransition = reduceMotion ? .materialize : .matchedGeometry
+        return GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 0) {
+                if onCard {
+                    Button { if let id = selectedCardID { close(id) } } label: { navGlyph("chevron.left") }
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .glassEffectID("back", in: glass)
+                        .glassEffectTransition(glassTransition)
+                        .accessibilityLabel("Back")
                 }
-                HStack(spacing: 4) {
-                    Button { withAnimation(searchAnimation) { isSearching = true } } label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
-                            .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
-                            // The search field grows out of this circle (drawn by LiquidPair too).
-                            .background { if !isSearching && !reduceMotion { Circle().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: hero) } }
-                            .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
-                            .contentShape(Rectangle())
+                Spacer()
+                HStack(spacing: 8) {
+                    if !onCard && !isSearching {
+                        Button { withAnimation(searchAnimation) { isSearching = true } } label: { navGlyph("magnifyingglass") }
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .glassEffectID("search", in: glass)
+                            .glassEffectTransition(glassTransition)
+                            // The search field grows out of this button.
+                            .matchedGeometryEffect(id: WalletHero.searchID, in: hero, isSource: !reduceMotion)
+                            .accessibilityLabel("Search")
                     }
-                    .accessibilityLabel("Search")
-                    // It rides into the other button and fades as the two melt together.
-                    .offset(x: onCard && !reduceMotion ? BannerButton.hitSize + 4 : 0)
-                    .scaleEffect(onCard ? 0.6 : 1)
-                    .opacity(onCard ? 0 : 1)
-                    .allowsHitTesting(!onCard)
-                    ZStack {
+                    Group {
                         if onCard {
                             Button { cardOptionsRequest += 1 } label: { navGlyph("ellipsis") }
                                 .accessibilityLabel("Card options")
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
                         } else {
                             Menu {
                                 Button("Link a bank account", systemImage: "building.columns", action: onAddAccount)
@@ -347,26 +336,25 @@ struct WalletView: View {
                                 Button("Add an expense", systemImage: "square.and.pencil") { addingExpense = true }
                             } label: { navGlyph("plus") }
                             .accessibilityLabel("Add")
-                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
                         }
                     }
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .glassEffectID("action", in: glass)
                 }
             }
-            .fixedSize()
-            .padding(.trailing, -2)
         }
-        .padding(.leading, onCard ? -2 : 0)
         .padding(.horizontal, Theme.gutter)
         .opacity(isSearching ? 0 : 1)
     }
 
-    /// A button's glyph over the circle LiquidPair draws behind it.
+    /// A nav button's glyph, sized to the 44 pt glass circle around it.
     private func navGlyph(_ name: String) -> some View {
         Image(systemName: name)
             .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
             .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
-            .contentShape(Rectangle())
+            .contentShape(Circle())
     }
 
     /// Compact title, one-line summary and filter pills, pinned once the pills scroll up to it.
@@ -695,34 +683,3 @@ private extension View {
     }
 }
 
-/// The search and add buttons' circles, drawn as liquid: as `merge` goes from 0 to 1 the search
-/// circle slides into the add circle and the two melt into one (blur, then a hard alpha cut, the
-/// classic metaball trick). Animatable, so the melt is redrawn on every frame of the spring.
-private struct LiquidPair: View, Animatable {
-    var merge: CGFloat
-    nonisolated var animatableData: CGFloat {
-        get { merge }
-        set { merge = newValue }
-    }
-
-    var body: some View {
-        let hit = BannerButton.hitSize, radius = BannerButton.visualSize / 2, spacing: CGFloat = 4, bleed: CGFloat = 12
-        Canvas { context, size in
-            // Blur first, then cut at half alpha: the cut must come last or the edge stays soft.
-            context.addFilter(.blur(radius: 5))
-            context.addFilter(.alphaThreshold(min: 0.5, color: Theme.surface))
-            context.drawLayer { layer in
-                let y = size.height / 2
-                let right = CGPoint(x: size.width - bleed - hit / 2, y: y)
-                let leftStart = bleed + hit / 2
-                let left = CGPoint(x: leftStart + (right.x - leftStart) * merge, y: y)
-                let leftRadius = radius * (1 - 0.3 * merge)
-                layer.fill(Path(ellipseIn: CGRect(x: left.x - leftRadius, y: y - leftRadius, width: leftRadius * 2, height: leftRadius * 2)), with: .color(.black))
-                layer.fill(Path(ellipseIn: CGRect(x: right.x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(.black))
-            }
-        }
-        .frame(width: hit * 2 + spacing + bleed * 2, height: hit + bleed * 2)
-        .padding(-bleed)
-        .accessibilityHidden(true)
-    }
-}
