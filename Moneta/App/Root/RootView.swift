@@ -42,6 +42,8 @@ struct RootView: View {
         // On the TabView itself, so iOS sets search apart in the tab bar and turns it into the
         // glass search field above the keyboard.
         .searchable(text: $query, prompt: Text("Starbucks, 12.50, dinner"))
+        // Choosing the search tab goes straight to typing, as in Apple's apps.
+        .tabViewSearchActivation(.searchTabSelection)
         .tint(Theme.accent)
         .task { await model.refresh() }
         .sheet(isPresented: $addingAccount) { AddAccountSheet().presentationDetents([.medium, .large]) }
