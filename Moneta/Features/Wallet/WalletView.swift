@@ -430,8 +430,7 @@ private struct FlyingCard: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear {
-            // `.removed`: wait for the spring to settle fully, so the swap back to the real card can't jump.
-            withAnimation(WalletHero.flight, completionCriteria: .removed) { arrived = true } completion: { flight.onLanded() }
+            withAnimation(WalletHero.flight) { arrived = true } completion: { flight.onLanded() }
         }
     }
 }
