@@ -28,6 +28,9 @@ struct WalletView: View {
     @State private var othersFaded = false
     /// The card page's summary, list and buttons are showing.
     @State private var detailsShown = false
+    /// On the way home, cards drawn in front of the returning card wait until it has landed, then
+    /// fade in over it; showing them sooner would pop them on top of it as the copy hands over.
+    @State private var frontWaits = false
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
@@ -147,21 +150,17 @@ struct WalletView: View {
             flight = nil
             landedCardID = cardID
         }
-        withAnimation(WalletHero.flight) { focusedCardID = cardID; othersFaded = true; screenAway = true }
+        withAnimation(WalletHero.flight) { focusedCardID = cardID; screenAway = true }
+        // Gone quickly, before the details arrive, while they fold in behind the card.
+        withAnimation(WalletHero.othersOut) { othersFaded = true }
         withAnimation(WalletHero.details.delay(WalletHero.detailsLead)) { detailsShown = true }
     }
 
-    /// Mirrors opening, in one motion: the details fade as the card flies home, and the other cards
-    /// unfold from behind it while the Wallet drifts back. Like a recently used card, it comes home
-    /// to the front of the stack: the order is saved while the stack is still hidden.
+    /// Mirrors opening, in one motion: the details fade as the card flies back to its place, and
+    /// the other cards unfold while the Wallet drifts back.
     private func close(_ cardID: String) {
-        let cards = makeModel().cards
-        guard let from = frames.detailCard, let slot = frames.stackCards[cardID],
-              let index = cards.firstIndex(where: { $0.id == cardID }) else { return reset() }
-        let step = WalletModel.stackOffset(cardCount: cards.count, base: stripHeight)
-        let to = slot.offsetBy(dx: 0, dy: CGFloat(cards.count - 1 - index) * step)
-        try? app.ledger.bringToFront(cardID)
-        app.didEdit()
+        // Its stack slot: the card is hidden there but still laid out, and the others fold to it.
+        guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
         if reduceMotion {
             withAnimation(WalletHero.crossfade) {
                 landedCardID = nil; selectedCardID = nil; hiddenCardID = nil; othersFaded = false
@@ -170,19 +169,22 @@ struct WalletView: View {
             return
         }
         landedCardID = nil
+        frontWaits = true
         flight = CardFlight(cardID: cardID, from: from, to: to) {
             flight = nil
             hiddenCardID = nil
             selectedCardID = nil
+            withAnimation(WalletHero.othersOut) { frontWaits = false }
         }
         withAnimation(WalletHero.details) { detailsShown = false }
-        withAnimation(WalletHero.flight) { focusedCardID = nil; othersFaded = false; screenAway = false }
+        withAnimation(WalletHero.flight) { focusedCardID = nil; screenAway = false }
+        withAnimation(WalletHero.othersIn) { othersFaded = false }
     }
 
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        screenAway = false; focusedCardID = nil; othersFaded = false; detailsShown = false
+        screenAway = false; focusedCardID = nil; othersFaded = false; detailsShown = false; frontWaits = false
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -313,10 +315,12 @@ struct WalletView: View {
         let offset = WalletModel.stackOffset(cardCount: w.cards.count, base: stripHeight)
         return ZStack(alignment: .top) {
             let focusedIndex = w.cards.firstIndex { $0.id == focusedCardID }
+            let hiddenIndex = w.cards.firstIndex { $0.id == hiddenCardID }
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
                 // While a card is open the others fold into its place as they fade; its copy is flying
                 // above everything by then, so nothing ever passes over it.
                 let place = focusedIndex ?? index
+                let waits = frontWaits && (hiddenIndex.map { index > $0 } ?? false)
                 Button { open(card.id) } label: {
                     face(card, w)
                         // Swapped at once for the flying copy, drawn in the same spot.
@@ -324,7 +328,7 @@ struct WalletView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
-                .opacity(othersFaded && card.id != focusedCardID ? 0 : 1)
+                .opacity((othersFaded && card.id != focusedCardID) || waits ? 0 : 1)
                 .offset(y: CGFloat(place) * offset)
             }
         }
