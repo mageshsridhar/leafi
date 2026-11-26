@@ -59,10 +59,7 @@ struct CardFace: View {
         .padding(18)
         .frame(maxWidth: .infinity)
         .aspectRatio(Self.aspectRatio, contentMode: .fit)
-        .background(style.fill, in: CardShape())
-        .overlay {
-            if style.needsOutline { CardShape().strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }
-        }
+        .modifier(CardSurface(style: style))
         .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
         .accessibilityElement(children: .combine)
         .accessibilityLabel({ let c = SpendText.cardCaption(spent, month: monthName); return "\(card.name), \(card.bankName), \(c.0) \(c.1)" }())
@@ -108,5 +105,59 @@ struct CardShape: InsettableShape {
         var shape = self
         shape.insetAmount += amount
         return shape
+    }
+}
+
+/// A card's surface: its solid colour, finished like glass. A bright rim where light catches the
+/// edge, a soft sheen or shade across it, and a fine fixed grain.
+struct CardSurface: ViewModifier {
+    let style: CardStyle
+
+    /// How much white the sheen adds at the top-left corner, where the card's name sits. Lightening
+    /// helps dark text but costs white text contrast, so white-text cards get none there and are
+    /// shaded toward the bottom-right instead (CardContrastTests checks every preset).
+    static func sheenPeak(usesDarkText: Bool) -> Double { usesDarkText ? 0.16 : 0 }
+
+    func body(content: Content) -> some View {
+        let light = style.needsOutline
+        content
+            .background {
+                ZStack {
+                    CardShape().fill(style.fill)
+                    CardShape().fill(LinearGradient(stops: [
+                        .init(color: .white.opacity(Self.sheenPeak(usesDarkText: style.usesDarkText)), location: 0),
+                        .init(color: .white.opacity(0), location: 0.45),
+                        .init(color: .black.opacity(light ? 0.03 : 0.10), location: 1),
+                    ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    CardGrain().opacity(light ? 0.035 : 0.06).blendMode(.overlay).clipShape(CardShape())
+                }
+            }
+            .overlay {
+                CardShape().strokeBorder(LinearGradient(stops: [
+                    .init(color: light ? .black.opacity(0.10) : .white.opacity(0.55), location: 0),
+                    .init(color: light ? .black.opacity(0.05) : .white.opacity(0.12), location: 0.5),
+                    .init(color: light ? .black.opacity(0.12) : .white.opacity(0.30), location: 1),
+                ], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+            }
+    }
+}
+
+/// A fixed, fine grain: the same dots on every redraw, so nothing shimmers while a card moves.
+private struct CardGrain: View {
+    var body: some View {
+        Canvas { context, size in
+            var seed: UInt64 = 0x9E3779B97F4A7C15
+            func next() -> Double {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return Double(seed >> 11) / Double(1 << 53)
+            }
+            for _ in 0..<Int(size.width * size.height / 6) {
+                let x = next() * size.width, y = next() * size.height
+                context.fill(Path(CGRect(x: x, y: y, width: 0.5, height: 0.5)), with: .color(next() < 0.5 ? .white : .black))
+            }
+        }
+        .drawingGroup()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
