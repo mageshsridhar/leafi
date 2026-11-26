@@ -12,6 +12,8 @@ struct CardDetailView: View {
         /// On the way home everything but the card leaves the screen the way the Wallet's own
         /// content does: the buttons up and out the top, the summary and list down and out the bottom.
         var leaving = false
+        /// Bumped by the Wallet's nav bar, which owns the options button over this page.
+        var optionsRequest = 0
         /// The card's frame on screen (global), the flight's destination and the start of the way back.
         let onCardFrame: (CGRect) -> Void
         let onClose: () -> Void
@@ -73,6 +75,7 @@ struct CardDetailView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
+            .onChange(of: hero?.optionsRequest ?? 0) { showingColor = true }
             // Swiping from the left edge drags the page with the finger; let go far enough (or fast
             // enough) and the card flies home from wherever it is, otherwise the page springs back.
             .offset(x: swipe)
@@ -111,18 +114,15 @@ struct CardDetailView: View {
     }
 
     /// Back and options for the hero layer (the Wallet hides its navigation bar).
+    /// Back and options are the Wallet's nav bar, fixed above this page; only Reconnect sits here,
+    /// between them.
     private func heroBar(_ card: Card) -> some View {
         HStack {
-            Button(action: close) { BannerButtonLabel(systemImage: "chevron.left", onLight: true) }
-                .accessibilityLabel("Back")
-            Spacer()
             if card.needsAttention {
                 Button("Reconnect") { Task { await reconnect(card) } }.font(.subheadline.weight(.semibold)).tint(.orange)
             }
-            Button { showingColor = true } label: { BannerButtonLabel(systemImage: "ellipsis", onLight: true) }
-                .accessibilityLabel("Card options")
         }
-        .padding(.horizontal, Theme.gutter - 2)
+        .frame(maxWidth: .infinity, minHeight: BannerButton.hitSize)
     }
 
     /// The Wallet fades the details while the card flies back, in one motion.
