@@ -28,9 +28,6 @@ struct WalletView: View {
     @State private var othersFaded = false
     /// The card page's summary, list and buttons are showing.
     @State private var detailsShown = false
-    /// On the way home, cards drawn in front of the returning card wait until it has landed, then
-    /// fade in over it; showing them sooner would pop them on top of it as the copy hands over.
-    @State private var frontWaits = false
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
@@ -146,18 +143,20 @@ struct WalletView: View {
     private func fly(_ cardID: String) {
         guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
         hiddenCardID = cardID   // the copy takes its place in the same frame
-        flight = CardFlight(cardID: cardID, from: from, to: to) {
+        // It starts as only the strip the cards on top leave showing, and grows whole as they drift
+        // down off it, so it slides out from under them.
+        flight = CardFlight(cardID: cardID, from: from, to: to, fromReveal: stackReveal(cardID), toReveal: 1) {
             flight = nil
             landedCardID = cardID
         }
         withAnimation(WalletHero.flight) { focusedCardID = cardID; screenAway = true }
-        // Gone quickly, before the details arrive, while they fold in behind the card.
+        // The cards behind are gone quickly, before the details arrive, as they fold in behind it.
         withAnimation(WalletHero.othersOut) { othersFaded = true }
         withAnimation(WalletHero.details.delay(WalletHero.detailsLead)) { detailsShown = true }
     }
 
-    /// Mirrors opening, in one motion: the details fade as the card flies back to its place, and
-    /// the other cards unfold while the Wallet drifts back.
+    /// Mirrors opening, in one motion: the details fade as the card flies back to its place, the
+    /// cards behind it unfold, and the cards on top drift back up with the list over it.
     private func close(_ cardID: String) {
         // Its stack slot: the card is hidden there but still laid out, and the others fold to it.
         guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
@@ -169,12 +168,11 @@ struct WalletView: View {
             return
         }
         landedCardID = nil
-        frontWaits = true
-        flight = CardFlight(cardID: cardID, from: from, to: to) {
+        // Ends as just its strip, so it slides in under the cards coming back over it.
+        flight = CardFlight(cardID: cardID, from: from, to: to, fromReveal: 1, toReveal: stackReveal(cardID)) {
             flight = nil
             hiddenCardID = nil
             selectedCardID = nil
-            withAnimation(WalletHero.othersOut) { frontWaits = false }
         }
         withAnimation(WalletHero.details) { detailsShown = false }
         withAnimation(WalletHero.flight) { focusedCardID = nil; screenAway = false }
@@ -184,7 +182,14 @@ struct WalletView: View {
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        screenAway = false; focusedCardID = nil; othersFaded = false; detailsShown = false; frontWaits = false
+        screenAway = false; focusedCardID = nil; othersFaded = false; detailsShown = false
+    }
+
+    /// How much of a card shows in the stack: just its strip when other cards lie on top of it.
+    private func stackReveal(_ cardID: String) -> CGFloat {
+        let cards = makeModel().cards
+        guard let index = cards.firstIndex(where: { $0.id == cardID }), index < cards.count - 1, cardHeight > 0 else { return 1 }
+        return min(1, WalletModel.stackOffset(cardCount: cards.count, base: stripHeight) / cardHeight)
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -318,10 +323,11 @@ struct WalletView: View {
             let focusedIndex = w.cards.firstIndex { $0.id == focusedCardID }
             let hiddenIndex = w.cards.firstIndex { $0.id == hiddenCardID }
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
-                // While a card is open the others fold into its place as they fade; its copy is flying
-                // above everything by then, so nothing ever passes over it.
-                let place = focusedIndex ?? index
-                let waits = frontWaits && (hiddenIndex.map { index > $0 } ?? false)
+                // While a card is open, the cards behind it fold into its place and fade; the cards on
+                // top of it drift down and fade with the transactions, then come back up the same way.
+                let behind = focusedIndex.map { index < $0 } ?? false
+                let onTop = hiddenIndex.map { index > $0 } ?? false
+                let place = behind ? focusedIndex ?? index : index
                 Button { open(card.id) } label: {
                     face(card, w)
                         // Swapped at once for the flying copy, drawn in the same spot.
@@ -329,7 +335,8 @@ struct WalletView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
-                .opacity((othersFaded && card.id != focusedCardID) || waits ? 0 : 1)
+                .opacity(othersFaded && (hiddenIndex.map { index < $0 } ?? false) ? 0 : 1)
+                .away(screenAway && onTop, drift: drift)
                 .offset(y: CGFloat(place) * offset)
             }
         }
@@ -437,6 +444,9 @@ struct CardFlight: Identifiable {
     let cardID: String
     let from: CGRect
     let to: CGRect
+    /// How much of the card shows, from the top (1 = all of it); less while cards lie on top of it.
+    var fromReveal: CGFloat = 1
+    var toReveal: CGFloat = 1
     let onLanded: () -> Void
 }
 
@@ -454,7 +464,15 @@ private struct FlyingCard: View {
             let origin = proxy.frame(in: .global).origin
             let end = flight.to.offsetBy(dx: -origin.x, dy: -origin.y)
             let now = (arrived ? flight.to : flight.from).offsetBy(dx: -origin.x, dy: -origin.y)
+            let reveal = arrived ? flight.toReveal : flight.fromReveal
+            // Room around the card so its shadow isn't cut; only the bottom edge moves.
+            let shadow: CGFloat = 40
             face.frame(width: end.width, height: end.height)
+                .mask(alignment: .top) {
+                    Rectangle()
+                        .frame(width: end.width + shadow * 2, height: reveal >= 1 ? end.height + shadow * 2 : end.height * reveal + shadow)
+                        .offset(y: -shadow)
+                }
                 .scaleEffect(end.width > 0 ? now.width / end.width : 1)
                 .position(x: end.midX, y: end.midY)
                 .offset(x: now.midX - end.midX, y: now.midY - end.midY)
