@@ -9,6 +9,12 @@ struct CardGeometryTests {
         #expect(abs(CardFace.height(forWidth: 370) - 370 / 1.586) < 0.001)
     }
 
+    @Test func cornersMatchARealCard() {
+        // ISO/IEC 7810 ID-1: 3.18 mm corners on an 85.60 mm card.
+        #expect(abs(CardFace.cornerRadius(forWidth: 85.60) - 3.18) < 0.001)
+        #expect(abs(CardFace.cornerRadius(forWidth: 370) - 370 * 3.18 / 85.60) < 0.001)
+    }
+
     @Test func stackHeightUsesTheMeasuredCardHeight() {
         #expect(WalletModel.stackHeight(cardCount: 4, base: 52, cardHeight: 233) == CGFloat(52 * 3 + 233))
         #expect(WalletModel.stackHeight(cardCount: 0, base: 52, cardHeight: 233) == 0)
