@@ -47,6 +47,13 @@ extension Ledger {
         try context.save()
     }
 
+    /// Saves the Wallet stack's order, back to front, in each card's sort order (which backups
+    /// already carry).
+    func setCardOrder(_ cardIDs: [String]) throws {
+        for (index, id) in cardIDs.enumerated() { try settings(for: id).sortOrder = index }
+        try context.save()
+    }
+
     // MARK: Budgets (BU-4, BD-3, BD-5)
 
     func createBudget(_ category: CategoryID, amount: Decimal, mode: RolloverMode, startingIn month: MonthKey) throws {
