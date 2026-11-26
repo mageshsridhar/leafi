@@ -52,9 +52,9 @@ enum WalletHero {
 
     // Opening a card, and closing it in reverse: the other cards tuck in behind it and are
     // hidden, the card flies, then the details come in. Springs throughout.
-    static let tuck = Animation.spring(duration: 0.35, bounce: 0.2)
-    static let flight = Animation.spring(duration: 0.5, bounce: 0.15)
-    static let details = Animation.spring(duration: 0.3, bounce: 0.1)
+    static let tuck = Animation.spring(duration: 0.25, bounce: 0.2)
+    static let flight = Animation.spring(duration: 0.35, bounce: 0.15)
+    static let details = Animation.spring(duration: 0.2, bounce: 0.1)
     /// How far the rest of the Wallet drifts (up above the card, down below it) as it fades.
     static let drift: CGFloat = 40
 }
