@@ -77,7 +77,12 @@ final class AppModelTests {
         try await secrets.save("access", for: .accessToken(itemID: "i"))
         plaid.error = URLError(.notConnectedToInternet)
         await m.refresh()
-        #expect(m.syncMessage != nil)
+        #expect(m.syncMessage == "Couldn't update 1 bank. Pull down to try again.")
         #expect(!m.isFirstLoad)
+    }
+
+    @Test func syncErrorSaysHowToRetry() {
+        #expect(AppModel.syncFailureMessage(count: 1) == "Couldn't update 1 bank. Pull down to try again.")
+        #expect(AppModel.syncFailureMessage(count: 3) == "Couldn't update 3 banks. Pull down to try again.")
     }
 }

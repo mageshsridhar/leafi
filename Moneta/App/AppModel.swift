@@ -90,8 +90,13 @@ final class AppModel {
         let transactions = await engine.syncTransactions()
         let recurring = await engine.syncRecurring(force: forceRecurring)
         let failures = transactions.failures + recurring.failures
-        syncMessage = failures.isEmpty ? nil : "Couldn't update \(failures.count == 1 ? "a bank" : "\(failures.count) banks"). Showing saved data."
+        syncMessage = failures.isEmpty ? nil : Self.syncFailureMessage(count: failures.count)
         lastSynced = .now
+    }
+
+    /// Names the fix, not just the failure: pulling down on Wallet syncs again.
+    static func syncFailureMessage(count: Int) -> String {
+        "Couldn't update \(count) \(count == 1 ? "bank" : "banks"). Pull down to try again."
     }
 
     /// S-4: opening Recurring refreshes streams when they're more than 12 hours old.

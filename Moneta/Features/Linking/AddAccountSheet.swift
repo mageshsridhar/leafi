@@ -31,7 +31,7 @@ struct AddAccountSheet: View {
         VStack(spacing: 14) {
             Image(systemName: "building.columns").font(.title).frame(width: 56, height: 56)
                 .foregroundStyle(Theme.background).background(Color.primary, in: RoundedRectangle(cornerRadius: 16))
-            Text("Add an account").font(.title2.bold())
+            Text("Link a bank account").font(.title2.bold())
             Text("You'll sign in to your bank on Plaid's secure page. Your bank password never touches this app.")
                 .font(.subheadline).foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 8) {

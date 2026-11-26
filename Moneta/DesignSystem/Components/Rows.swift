@@ -13,7 +13,7 @@ struct TransactionRow: View {
                 Text(transaction.merchantName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(detail).font(.footnote).foregroundStyle(Theme.secondaryText).lineLimit(1)
                 Text(TransactionDateLine.text(date: transaction.date, time: transaction.time))
-                    .font(.caption).foregroundStyle(Theme.secondaryText.opacity(0.85)).monospacedDigit()
+                    .font(.caption).foregroundStyle(Theme.secondaryText).monospacedDigit()
             }
             Spacer(minLength: 8)
             HStack(spacing: 6) {

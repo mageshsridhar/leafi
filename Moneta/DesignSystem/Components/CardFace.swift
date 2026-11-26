@@ -20,14 +20,14 @@ struct CardFace: View {
                 BankLogo(bankName: card.bankName, logo: bankLogo, style: style)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(card.name).font(.subheadline.weight(.semibold))
-                    Text(card.bankName).font(.caption2).opacity(CardStyle.captionOpacity)
+                    Text(card.bankName).font(.caption).opacity(CardStyle.captionOpacity)
                 }
                 Spacer()
                 if showsSpending {
                 VStack(alignment: .trailing, spacing: 1) {
                     let caption = SpendText.cardCaption(spent, month: monthName)
                     Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    Text(caption.1).font(.caption2).opacity(CardStyle.captionOpacity)
+                    Text(caption.1).font(.caption).opacity(CardStyle.captionOpacity)
                 }
                 }
             }

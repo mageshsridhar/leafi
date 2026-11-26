@@ -31,7 +31,7 @@ struct NeedsAttentionNotice: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
         }
         .buttonStyle(.plain)
         .padding(.top, 12)

@@ -28,4 +28,17 @@ struct AccentContrastTests {
     @Test func whiteButtonTextReadsOnLightAccent() {
         #expect(ratio("#FFFFFF", Theme.accentLightHex) >= 4.5)
     }
+
+    /// Secondary text and the money colors are used as small text, so they need 4.5:1 too.
+    @Test(arguments: [Theme.secondaryTextLightHex, Theme.positiveLightHex, Theme.negativeLightHex])
+    func lightTextColorsRead(_ hex: String) {
+        #expect(ratio(hex, Theme.backgroundLightHex) >= 4.5)
+        #expect(ratio(hex, "#FFFFFF") >= 4.5)
+    }
+
+    @Test(arguments: [Theme.secondaryTextDarkHex, Theme.positiveDarkHex, Theme.negativeDarkHex])
+    func darkTextColorsRead(_ hex: String) {
+        #expect(ratio(hex, "#000000") >= 4.5)
+        #expect(ratio(hex, "#1C1C1E") >= 4.5)
+    }
 }
