@@ -39,6 +39,9 @@ struct RootView: View {
                 WalletView(searchText: $query, onAddAccount: { addingAccount = true })
             }
         }
+        // On the TabView itself, so iOS sets search apart in the tab bar and turns it into the
+        // glass search field above the keyboard.
+        .searchable(text: $query, prompt: Text("Starbucks, 12.50, dinner"))
         .tint(Theme.accent)
         .task { await model.refresh() }
         .sheet(isPresented: $addingAccount) { AddAccountSheet().presentationDetents([.medium, .large]) }

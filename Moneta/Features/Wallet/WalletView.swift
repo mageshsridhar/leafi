@@ -119,7 +119,7 @@ struct WalletView: View {
             // lazy, so blurring it directly would redraw every transaction off screen each frame.
             .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             .overlay(alignment: .top) {
-                let pinned = !wallet.cards.isEmpty && (collapsed || WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop))
+                let pinned = !wallet.cards.isEmpty && WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop)
                 // Always laid out so its pill row can be measured; hidden (also from VoiceOver) until pinned.
                 Group {
                     if pinned { pinnedBar(wallet).transition(.opacity) } else { pinnedBar(wallet).hidden() }
@@ -158,7 +158,6 @@ struct WalletView: View {
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
             .navigationDestination(for: CardTransaction.self) { t in TransactionDetailView(transactionID: t.id) }
             .navigationDestination(for: RecurringRoute.self) { _ in RecurringView() }
-            .modifier(SearchField(text: searchText))
         }
         // The Search tab: the summary and cards slide up as it appears; back in place next time.
         .onAppear {
@@ -653,14 +652,3 @@ private extension View {
 }
 
 
-/// Adds the system search field for the Search tab (glass, above the keyboard on iOS 26).
-private struct SearchField: ViewModifier {
-    let text: Binding<String>?
-    func body(content: Content) -> some View {
-        if let text {
-            content.searchable(text: text, prompt: Text("Starbucks, 12.50, dinner"))
-        } else {
-            content
-        }
-    }
-}
