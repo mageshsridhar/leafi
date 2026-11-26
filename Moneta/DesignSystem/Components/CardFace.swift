@@ -19,15 +19,17 @@ struct CardFace: View {
             HStack(alignment: .top) {
                 BankLogo(bankName: card.bankName, logo: bankLogo, style: style)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(card.name).font(.subheadline.weight(.semibold))
-                    Text(card.bankName).font(.caption).opacity(CardStyle.captionOpacity)
+                    // One line each, shrinking rather than cutting off: the card's height is fixed, and
+                    // the stack only shows these top lines.
+                    Text(card.name).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(card.bankName).font(.caption).opacity(CardStyle.captionOpacity).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer()
                 if showsSpending {
                 VStack(alignment: .trailing, spacing: 1) {
                     let caption = SpendText.cardCaption(spent, month: monthName)
-                    Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    Text(caption.1).font(.caption).opacity(CardStyle.captionOpacity)
+                    Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    Text(caption.1).font(.caption).opacity(CardStyle.captionOpacity).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 }
             }
@@ -49,6 +51,9 @@ struct CardFace: View {
             }
         }
         .foregroundStyle(style.foreground)
+        // A card keeps its real-world shape, so its text stops growing at AX2 and shrinks to fit
+        // past that instead of being cut off.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .padding(18)
         .frame(maxWidth: .infinity)
         .aspectRatio(Self.aspectRatio, contentMode: .fit)
