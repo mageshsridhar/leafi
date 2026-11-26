@@ -12,8 +12,13 @@ struct NatureHeroBackground: View {
     @State private var start = Date()
 
     var body: some View {
+        // Read the safe area here (a reader that ignores it reports a zero inset), then draw edge
+        // to edge in the screen's own coordinates.
         GeometryReader { proxy in
-            let layout = NatureLayout(size: proxy.size, safeTop: proxy.safeAreaInsets.top)
+            let insets = proxy.safeAreaInsets
+            let layout = NatureLayout(size: CGSize(width: proxy.size.width + insets.leading + insets.trailing,
+                                                   height: proxy.size.height + insets.top + insets.bottom),
+                                      safeTop: insets.top)
             ZStack(alignment: .topLeading) {
                 SkyGradientView()
                 TimelineView(.animation(paused: !animated)) { timeline in
@@ -25,8 +30,8 @@ struct NatureHeroBackground: View {
                     }
                 }
             }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
