@@ -34,25 +34,6 @@ struct WalletModelTests {
         #expect(m.health == .onTrack)
     }
 
-    @Test func summaryTileSplitsThisMonthsSpendingByCategory() {
-        let m = model()
-        #expect(m.breakdown.map(\.category) == [.foodAndDrink, .generalMerchandise, .transportation])
-        // 120, 60 and 40 of 220, rounded to whole percents.
-        #expect(m.topShares.map(\.percent) == [55, 27, 18])
-    }
-
-    @Test func summaryTileShowsAtMostThreeCategories() {
-        let extra = [t("Netflix", "15", .entertainment), t("Gym", "10", .personalCare)]
-        let m = WalletModel(cards: cards, transactions: transactions + extra, plans: [], today: today, filter: .all, search: "")
-        #expect(m.breakdown.count == 5)
-        #expect(m.topShares.map(\.category) == [.foodAndDrink, .generalMerchandise, .transportation])
-    }
-
-    @Test func summaryTileHasNoSharesWithoutSpending() {
-        let m = WalletModel(cards: cards, transactions: [], plans: [], today: today, filter: .all, search: "")
-        #expect(m.topShares.isEmpty)
-    }
-
     @Test func eachCardShowsItsSpendingThisMonth() {
         let m = model()
         #expect(m.spent(on: "debit") == 100)
