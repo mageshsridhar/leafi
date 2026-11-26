@@ -256,7 +256,8 @@ struct WalletView: View {
 
     private func titleRow(font: Font) -> some View {
         HStack {
-            Text(AppInfo.displayName).font(font)
+            // New York, Apple's serif: the title and the headline amounts get it, labels stay sans.
+            Text(AppInfo.displayName).font(font).fontDesign(.serif)
             Spacer()
             HStack(spacing: 4) {   // 44 pt tap areas around 40 pt circles: 8 pt visible gaps
                 Button { withAnimation(searchAnimation) { isSearching = true } } label: {
