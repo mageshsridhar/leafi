@@ -152,7 +152,8 @@ struct WalletView: View {
             }
             .overlay(alignment: .top) { if !isSearchTab { navBar } }
             .refreshable { await app.refresh() }
-            .toolbar(.hidden, for: .navigationBar)
+            // The Wallet draws its own top; the Search tab keeps the system bar, which search needs.
+            .toolbar(isSearchTab ? .automatic : .hidden, for: .navigationBar)
             .sheet(isPresented: $addingCard) { AddManualCardSheet() }
             .sheet(isPresented: $addingExpense) { AddExpenseSheet(cards: wallet.cards) }
             .navigationDestination(for: Card.self) { card in CardDetailView(cardID: card.id) }
