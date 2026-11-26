@@ -477,7 +477,9 @@ private struct FlyingCard: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear {
-            withAnimation(WalletHero.flight) { arrived = true } completion: { flight.onLanded() }
+            // `.removed`: hand over only once the spring has fully settled. At its logical end it can
+            // still be a point or two short, and swapping then shows as a small snap into place.
+            withAnimation(WalletHero.flight, completionCriteria: .removed) { arrived = true } completion: { flight.onLanded() }
         }
     }
 }
