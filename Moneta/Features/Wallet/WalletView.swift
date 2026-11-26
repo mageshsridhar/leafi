@@ -34,6 +34,10 @@ struct WalletView: View {
     /// How far the held card has moved; kept apart from `drag` so it follows the finger without
     /// animation while the other cards spring into their new places.
     @State private var dragDY: CGFloat = 0
+    /// Cards the held card has just passed on its way up. They have to end up in front of it, so
+    /// they first slip down underneath it, out of sight behind the front of the stack, and then
+    /// rise back up into their new place.
+    @State private var dipping: Set<String> = []
     /// Set as a drag ends, so the lift's own tap doesn't also open the card.
     @State private var justReordered = false
     /// The card page's summary, list and buttons are showing.
@@ -358,10 +362,12 @@ struct WalletView: View {
                 .opacity(raised || (othersFaded && openIndex != nil && index != openIndex) ? 0 : 1)
                 .offset(y: behind && screenAway ? -drift : 0)
                 .scaleEffect(held ? 1.03 : 1)
-                .offset(y: held ? CGFloat(index) * offset + dragDY : CGFloat(slot) * offset)
+                .offset(y: held ? CGFloat(index) * offset + dragDY
+                        : dipping.contains(card.id) ? CGFloat(w.cards.count - 1) * offset : CGFloat(slot) * offset)
                 // Layered by where it is: cards nearer the front still lie over the held card, and it
                 // passes over or under each neighbour as it crosses that card's place.
-                .zIndex(held && offset > 0 ? (CGFloat(index) * offset + dragDY) / offset : Double(slot))
+                .zIndex(held && offset > 0 ? (CGFloat(index) * offset + dragDY) / offset
+                        : dipping.contains(card.id) ? -1 : Double(slot))
                 .simultaneousGesture(reorder(card.id, index: index, step: offset, count: w.cards.count),
                                      including: selectedCardID == nil ? .all : .none)
                 .accessibilityAction(named: "Move up") { move(card.id, by: -1, in: w.cards) }
@@ -387,7 +393,16 @@ struct WalletView: View {
                 var still = Transaction(); still.disablesAnimations = true
                 withTransaction(still) { dragDY = dy }
                 let to = min(max(Int(((CGFloat(index) * step + dy) / step).rounded()), 0), count - 1)
-                if to != drag?.to { withAnimation(WalletHero.shuffle) { drag?.to = to } }
+                guard let current = drag, to != current.to else { return }
+                if to < current.to {
+                    // Moving up: the cards it passes go down under it, then come back up in front.
+                    let ids = (to..<current.to).map { slotWhileDraggingID(at: $0, current) }
+                    withAnimation(WalletHero.dip) { dipping.formUnion(ids); drag?.to = to } completion: {
+                        withAnimation(WalletHero.shuffle) { dipping.subtract(ids) }
+                    }
+                } else {
+                    withAnimation(WalletHero.shuffle) { drag?.to = to }
+                }
             }
             .onEnded { _ in drop() }
     }
@@ -398,6 +413,14 @@ struct WalletView: View {
         order.removeAll { $0 == drag.id }
         order.insert(drag.id, at: min(drag.to, order.count))
         return order.firstIndex(of: cardID) ?? 0
+    }
+
+    /// The card at a slot of the stack in the order the drag currently proposes.
+    private func slotWhileDraggingID(at slot: Int, _ drag: CardDrag) -> String {
+        var order = makeModel().cards.map(\.id)
+        order.removeAll { $0 == drag.id }
+        order.insert(drag.id, at: min(drag.to, order.count))
+        return order[min(slot, order.count - 1)]
     }
 
     /// Saves the new order and lets the held card settle into its slot.
@@ -414,6 +437,7 @@ struct WalletView: View {
             }
             self.drag = nil
             dragDY = 0
+            dipping = []
         }
         // The press that ends a drag also finishes the card's button tap; ignore that one.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { justReordered = false }

@@ -64,6 +64,8 @@ enum WalletHero {
     static let lift = Animation.spring(duration: 0.25)
     static let shuffle = Animation.spring(duration: 0.3)
     static let settle = Animation.spring(duration: 0.35)
+    /// A card the held one passes on its way up slips down out of sight before rising into place.
+    static let dip = Animation.spring(duration: 0.2)
     /// With Reduce Motion on, a card opens and closes with this crossfade and nothing moves.
     static let crossfade = Animation.easeInOut(duration: 0.2)
 }
