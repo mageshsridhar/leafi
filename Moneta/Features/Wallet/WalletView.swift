@@ -115,8 +115,8 @@ struct WalletView: View {
             }
             .overlay {
                 if !raisedCards.isEmpty {
-                    RaisedCards(cards: raisedCards.compactMap { r in wallet.cards.first { $0.id == r.id }.map { (face($0, wallet), r.frame) } })
-                        .offset(y: screenAway ? drift : 0)
+                    RaisedCards(cards: raisedCards.compactMap { r in wallet.cards.first { $0.id == r.id }.map { (face($0, wallet), r.frame) } },
+                                shift: screenAway ? drift : 0)
                         .blur(radius: screenAway && !reduceMotion ? 12 : 0)
                 }
             }
@@ -489,9 +489,12 @@ struct RaisedCard: Identifiable {
 }
 
 /// Copies of the cards lying on top of the open card, drawn above its flying copy so it passes
-/// under them, at their stack places (global coordinates). The caller moves them as one.
+/// under them, at their stack places (global coordinates), moved down by `shift`. The shift is
+/// applied to the cards, not this layer: moving the layer would move its own origin too, and the
+/// global placement would cancel it out.
 private struct RaisedCards: View {
     let cards: [(face: CardFace, frame: CGRect)]
+    let shift: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
@@ -499,6 +502,7 @@ private struct RaisedCards: View {
             ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
                 card.face.frame(width: card.frame.width, height: card.frame.height)
                     .position(x: card.frame.midX - origin.x, y: card.frame.midY - origin.y)
+                    .offset(y: shift)
             }
         }
         .ignoresSafeArea()
