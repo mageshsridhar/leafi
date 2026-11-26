@@ -16,6 +16,7 @@ struct WalletSearchBar: View {
     let namespace: Namespace.ID
     let onCancel: () -> Void
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 10) {
@@ -34,21 +35,22 @@ struct WalletSearchBar: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 44)
-            .background { Capsule().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: namespace) }
+            // With Reduce Motion the field fades in rather than growing out of the button.
+            .background {
+                if reduceMotion { Capsule().fill(Theme.surface) }
+                else { Capsule().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: namespace) }
+            }
             Button("Cancel", action: onCancel).font(.body.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 44)
         }
-        .task {
-            // Let the header settle before the keyboard rises, so the two animations don't fight.
-            try? await Task.sleep(for: .milliseconds(300))
-            focused = true
-        }
+        // Focus at once: the keyboard rising alongside the morph is fine, waiting for it is not.
+        .onAppear { focused = true }
     }
 }
 
 /// The search button's matched-geometry ID, and the timing of the search and card transitions.
 enum WalletHero {
     static let searchID = "search"
-    static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
+    static let animation = Animation.spring(duration: 0.3)
 
     // Opening a card, and closing it in reverse: the other cards tuck in behind it and are
     // hidden, the card flies, then the details come in. Springs without bounce: a tap carries no

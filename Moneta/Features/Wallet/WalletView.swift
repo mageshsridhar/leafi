@@ -120,7 +120,7 @@ struct WalletView: View {
         }
     }
 
-    private var searchAnimation: Animation { WalletHero.animation }
+    private var searchAnimation: Animation { reduceMotion ? WalletHero.crossfade : WalletHero.animation }
     /// How far the rest of the Wallet drifts while a card is open; nothing moves with Reduce Motion.
     private var drift: CGFloat { reduceMotion ? 0 : WalletHero.drift }
 
@@ -268,7 +268,8 @@ struct WalletView: View {
                         .opacity(isSearching ? 0 : 1)
                         .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
                         .background {
-                            if !isSearching { Circle().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: hero) }
+                            if reduceMotion { Circle().fill(Theme.surface) }
+                            else if !isSearching { Circle().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: hero) }
                         }
                         .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
                         .contentShape(Rectangle())
