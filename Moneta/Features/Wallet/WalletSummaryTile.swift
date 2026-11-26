@@ -12,7 +12,7 @@ struct WalletSummaryTile: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Spent in \(month.name)").font(.caption).foregroundStyle(Theme.secondaryText)
-                Text(MoneyFormat.amount(spent < 0 ? -spent : spent)).font(.title3.bold()).monospacedDigit()
+                Text(MoneyFormat.amount(spent < 0 ? -spent : spent)).font(.system(.title, design: .serif, weight: .bold)).monospacedDigit()
                     .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
             }
             if !breakdown.isEmpty {
