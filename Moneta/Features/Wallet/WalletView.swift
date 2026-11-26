@@ -24,9 +24,6 @@ struct WalletView: View {
     @State private var frames = CardFrames()
     /// The other cards are tucked behind this one (they slide to its place, underneath it).
     @State private var focusedCardID: String?
-    /// Drawn above the rest of the stack from the tap until the others are back in place, so they
-    /// always pass behind it.
-    @State private var liftedCardID: String?
     /// The tucked cards are faded out, so only the open card is left on the stack.
     @State private var othersFaded = false
     @State private var searchHeaderHeight: CGFloat = 110
@@ -50,7 +47,7 @@ struct WalletView: View {
                 if let message = app.syncMessage {
                     Label(message, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12)).padding(.top, 12)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius)).padding(.top, 12)
                 }
                 if let notice = NeedsAttention(cards: wallet.cards) {
                     NeedsAttentionNotice(notice: notice) { open(notice.firstCard.id) }
@@ -137,7 +134,6 @@ struct WalletView: View {
             }
             return
         }
-        liftedCardID = cardID
         withAnimation(WalletHero.tuck) { focusedCardID = cardID } completion: {
             // They sit exactly behind the card now, so hiding them at once looks the same as a fade, minus the wait.
             othersFaded = true
@@ -179,7 +175,7 @@ struct WalletView: View {
             flight = nil
             hiddenCardID = nil
             othersFaded = false   // behind the card, so no fade is needed
-            withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
+            withAnimation(WalletHero.tuck) { focusedCardID = nil }
         }
         withAnimation(WalletHero.flight) { screenAway = false }
     }
@@ -187,7 +183,7 @@ struct WalletView: View {
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        screenAway = false; focusedCardID = nil; liftedCardID = nil; othersFaded = false
+        screenAway = false; focusedCardID = nil; othersFaded = false
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -318,8 +314,11 @@ struct WalletView: View {
         return ZStack(alignment: .top) {
             let focusedIndex = w.cards.firstIndex { $0.id == focusedCardID }
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
-                // While a card is open the others sit exactly behind it, hidden by it.
+                // While a card is open the others sit exactly behind it, hidden by it. Cards drawn in
+                // front of it fade as they slide in, so it never has to jump above them; on the way
+                // back it is the front card, so the others come out from behind it.
                 let place = focusedIndex ?? index
+                let inFront = focusedIndex.map { index > $0 } ?? false
                 Button { open(card.id) } label: {
                     face(card, w)
                         // Swapped at once for the flying copy, drawn in the same spot.
@@ -327,9 +326,8 @@ struct WalletView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
-                .opacity(othersFaded && card.id != focusedCardID ? 0 : 1)
+                .opacity((othersFaded && card.id != focusedCardID) || inFront ? 0 : 1)
                 .offset(y: CGFloat(place) * offset)
-                .zIndex(liftedCardID == card.id ? 1 : 0)
             }
         }
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
