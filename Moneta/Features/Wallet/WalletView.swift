@@ -137,9 +137,16 @@ struct WalletView: View {
     }
 
     /// Mirrors opening: the card page has faded its details; the copy flies home, then the others
-    /// fade in behind it and slide back out.
+    /// fade in behind it and slide back out. Like a recently used card, it comes home to the front
+    /// of the stack: the order is saved while the stack is still covered.
     private func close(_ cardID: String) {
-        guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
+        let cards = makeModel().cards
+        guard let from = frames.detailCard, let slot = frames.stackCards[cardID],
+              let index = cards.firstIndex(where: { $0.id == cardID }) else { return reset() }
+        let step = WalletModel.stackOffset(cardCount: cards.count, base: stripHeight)
+        let to = slot.offsetBy(dx: 0, dy: CGFloat(cards.count - 1 - index) * step)
+        try? app.ledger.bringToFront(cardID)
+        app.didEdit()
         landedCardID = nil
         selectedCardID = nil
         flight = CardFlight(cardID: cardID, from: from, to: to) {
@@ -423,7 +430,8 @@ private struct FlyingCard: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .onAppear {
-            withAnimation(WalletHero.flight) { arrived = true } completion: { flight.onLanded() }
+            // `.removed`: wait for the spring to settle fully, so the swap back to the real card can't jump.
+            withAnimation(WalletHero.flight, completionCriteria: .removed) { arrived = true } completion: { flight.onLanded() }
         }
     }
 }
