@@ -50,9 +50,10 @@ enum WalletHero {
     static let searchID = "search"
     static let animation = Animation.spring(duration: 0.42, bounce: 0.14)
 
-    // Opening a card, and closing it in reverse: the other cards tuck in behind it, the card
-    // flies, then the details fade in. Eased throughout.
+    // Opening a card, and closing it in reverse: the other cards tuck in behind it and fade
+    // out, the card flies, then the details fade in. Eased throughout.
     static let tuck = Animation.easeInOut(duration: 0.25)
+    static let fade = Animation.easeInOut(duration: 0.15)
     static let flight = Animation.easeInOut(duration: 0.4)
     static let details = Animation.easeInOut(duration: 0.2)
 }

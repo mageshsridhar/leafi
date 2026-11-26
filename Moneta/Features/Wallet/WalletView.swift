@@ -25,6 +25,8 @@ struct WalletView: View {
     /// Drawn above the rest of the stack from the tap until the others are back in place, so they
     /// always pass behind it.
     @State private var liftedCardID: String?
+    /// The tucked cards are faded out, so only the open card is left on the stack.
+    @State private var othersFaded = false
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
@@ -111,26 +113,31 @@ struct WalletView: View {
 
     private var searchAnimation: Animation { WalletHero.animation }
 
-    /// The other cards tuck in behind the card, then a copy of the card flies from the stack to the card page.
-    /// The page goes up (see-through) at the tap, so its card slot is laid out and measured by the
+    /// The other cards tuck in behind the card and fade out, then a copy of the card flies from the
+    /// stack to the card page. The page goes up (see-through) at the tap, so its card slot is laid out and measured by the
     /// time the flight starts.
     private func open(_ cardID: String) {
         guard selectedCardID == nil, flight == nil else { return }
         selectedCardID = cardID
         liftedCardID = cardID
         withAnimation(WalletHero.tuck) { focusedCardID = cardID } completion: {
-            guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
-            hiddenCardID = cardID
-            flight = CardFlight(cardID: cardID, from: from, to: to) {
-                flight = nil
-                landedCardID = cardID
-            }
-            withAnimation(WalletHero.flight) { backdropShown = true }
+            withAnimation(WalletHero.fade) { othersFaded = true } completion: { fly(cardID) }
         }
     }
 
+    /// The copy takes the stack card's place in the same frame and flies to the page's card slot.
+    private func fly(_ cardID: String) {
+        guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
+        hiddenCardID = cardID
+        flight = CardFlight(cardID: cardID, from: from, to: to) {
+            flight = nil
+            landedCardID = cardID
+        }
+        withAnimation(WalletHero.flight) { backdropShown = true }
+    }
+
     /// Mirrors opening: the card page has faded its details; the copy flies home, then the others
-    /// slide out from behind it.
+    /// fade in behind it and slide back out.
     private func close(_ cardID: String) {
         guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
         landedCardID = nil
@@ -138,7 +145,9 @@ struct WalletView: View {
         flight = CardFlight(cardID: cardID, from: from, to: to) {
             flight = nil
             hiddenCardID = nil
-            withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
+            withAnimation(WalletHero.fade) { othersFaded = false } completion: {
+                withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
+            }
         }
         withAnimation(WalletHero.flight) { backdropShown = false }
     }
@@ -146,7 +155,7 @@ struct WalletView: View {
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        backdropShown = false; focusedCardID = nil; liftedCardID = nil
+        backdropShown = false; focusedCardID = nil; liftedCardID = nil; othersFaded = false
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -285,6 +294,7 @@ struct WalletView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
+                .opacity(othersFaded && card.id != focusedCardID ? 0 : 1)
                 .offset(y: CGFloat(place) * offset)
                 .zIndex(liftedCardID == card.id ? 1 : 0)
             }
