@@ -25,7 +25,8 @@ struct NatureHeroBackground: View {
             let clusters = ClusterImages.images(scale: displayScale)
             ZStack(alignment: .topLeading) {
                 SkyGradientView()
-                TimelineView(.animation(paused: !animated)) { timeline in
+                // 60 fps is plenty for slow sways and falls, and half the work of 120 on ProMotion.
+                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !animated)) { timeline in
                     let t = animated ? timeline.date.timeIntervalSince(start) : 0
                     ZStack(alignment: .topLeading) {
                         SideCloudsView(layout: layout, time: t)
@@ -305,7 +306,7 @@ enum FallSchedule {
         var list: [Fall] = []
         var clock = 3.5   // the first leaf goes a few seconds after the Wallet appears
         for _ in 0..<400 {
-            let duration = rng.next(in: 7...10)
+            let duration = rng.next(in: 7...longestFall)
             list.append(Fall(start: clock, duration: duration,
                              leaf: Int(rng.next(in: 0...Double(NatureArt.looseLeaves.count) - 0.001)),
                              drift: CGFloat(rng.next(in: -110...60)),
@@ -317,13 +318,42 @@ enum FallSchedule {
         return list
     }()
 
+    /// The longest a fall can last, so `active(at:)` only looks back this far.
+    static let longestFall: Double = 10
+
+    /// Each loose leaf's own falls, in order: a frame looks up a handful instead of the whole list.
+    static let fallsByLeaf: [[Fall]] = {
+        var lists = Array(repeating: [Fall](), count: NatureArt.looseLeaves.count)
+        for fall in falls { lists[fall.leaf].append(fall) }
+        return lists
+    }()
+
+    /// How many of `list` (sorted by start) have started by `time`.
+    private static func startedCount(_ list: [Fall], by time: Double) -> Int {
+        var low = 0, high = list.count
+        while low < high {
+            let mid = (low + high) / 2
+            if list[mid].start <= time { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
     static func active(at time: Double) -> [Fall] {
-        falls.filter { time >= $0.start && time < $0.start + $0.duration }
+        var index = startedCount(falls, by: time) - 1
+        var result: [Fall] = []
+        while index >= 0, falls[index].start > time - longestFall {
+            if time < falls[index].start + falls[index].duration { result.append(falls[index]) }
+            index -= 1
+        }
+        return result.reversed()
     }
 
     /// 1 on the branch, 0 while fallen, fading back in as it regrows.
     static func presence(ofLeaf index: Int, at time: Double) -> Double {
-        guard let last = falls.last(where: { $0.leaf == index && time >= $0.start }) else { return 1 }
+        let list = fallsByLeaf[index]
+        let started = startedCount(list, by: time)
+        guard started > 0 else { return 1 }
+        let last = list[started - 1]
         let back = last.start + last.duration + regrowAfter
         return time < back ? 0 : min(1, (time - back) / regrowFade)
     }
