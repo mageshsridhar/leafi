@@ -47,9 +47,10 @@ struct NatureLayout {
     let safeTop: CGFloat
 
     var sx: CGFloat { size.width / 390 }
-    /// Branch artwork y 0…215 maps from just above the screen top to just below the status bar.
-    var branchTop: CGFloat { -8 }
-    var branchSY: CGFloat { (safeTop + 14) / 215 }
+    /// Branch artwork y 0…215 maps from just above the screen top to the bottom of the status bar,
+    /// so the summary's label below stays clear.
+    var branchTop: CGFloat { -10 }
+    var branchSY: CGFloat { (safeTop + 2) / 215 }
     /// Leaves keep their shape: a uniform scale, a little smaller than the artwork's.
     var leafScale: CGFloat { 0.62 * sx }
 
@@ -352,7 +353,7 @@ enum NatureArt {
         let raw: [(CGFloat, CGFloat, Double, CGFloat, LeafArt.Kind)] = [
             (34, 176, -53, 0.78, .a), (61, 160, 35, 0.80, .b), (96, 87, -24, 0.88, .a), (103, 82, 48, 0.75, .b),
             (137, 139, -42, 0.86, .a), (159, 62, -18, 0.86, .b), (167, 53, 29, 0.75, .a), (133, 215, 55, 0.72, .b),
-            (185, 147, 100, 0.75, .a), (251, 37, -22, 0.90, .a), (251, 35, 43, 0.80, .b), (223, 193, 115, 0.75, .a),
+            (185, 147, 62, 0.75, .a), (251, 37, -22, 0.90, .a), (251, 35, 43, 0.80, .b), (223, 193, 72, 0.75, .a),
             (309, 164, 140, 0.85, .a), (352, 21, 35, 0.86, .b), (352, 20, -25, 0.90, .a), (290, 90, -50, 0.78, .b),
             (370, 43, 55, 0.68, .a),
             (78, 128, -30, 0.70, .a), (124, 128, 30, 0.68, .b), (213, 104, -35, 0.72, .a), (232, 80, 25, 0.70, .b),
