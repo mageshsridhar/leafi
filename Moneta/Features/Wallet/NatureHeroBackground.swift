@@ -11,7 +11,11 @@ import SwiftUI
 /// (off screen, app in the background, Reduce Motion, or a card open over it).
 struct NatureHeroBackground: View {
     var animated: Bool
-    @State private var start = Date()
+    /// Screen y of the card stack's top: a falling leaf is gone once it's behind the cards, instead
+    /// of drifting on down the screen. Nil (no cards) lets it fall the whole way.
+    var fallFloor: CGFloat? = nil
+    /// Counts only the time spent animating, so pausing freezes the scene where it is.
+    @State private var clock = SceneClock()
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
@@ -27,18 +31,40 @@ struct NatureHeroBackground: View {
                 SkyGradientView()
                 // 60 fps is plenty for slow sways and falls, and half the work of 120 on ProMotion.
                 TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !animated)) { timeline in
-                    let t = animated ? timeline.date.timeIntervalSince(start) : 0
+                    let t = clock.elapsed(at: timeline.date)
                     ZStack(alignment: .topLeading) {
                         SideCloudsView(layout: layout, time: t)
                         BranchView(layout: layout, time: t, clusters: clusters)
-                        FallingLeavesView(layout: layout, time: t)
+                        FallingLeavesView(layout: layout, time: t, floor: fallFloor)
                     }
                 }
             }
             .ignoresSafeArea()
         }
+        .onChange(of: animated, initial: true) { _, running in clock.set(running: running, at: .now) }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The scene's own time: it only advances while the scene is animating, so a pause (scrolling,
+/// a card opening, leaving the tab) holds every leaf where it is and resuming carries on from there.
+@MainActor
+final class SceneClock {
+    private var banked: Double = 0
+    private var since: Date?
+
+    func set(running: Bool, at date: Date) {
+        if running {
+            if since == nil { since = date }
+        } else if let since {
+            banked += date.timeIntervalSince(since)
+            self.since = nil
+        }
+    }
+
+    func elapsed(at date: Date) -> Double {
+        banked + (since.map { max(0, date.timeIntervalSince($0)) } ?? 0)
     }
 }
 
@@ -260,6 +286,7 @@ private struct ClusterLayer: View {
 struct FallingLeavesView: View {
     let layout: NatureLayout
     let time: Double
+    var floor: CGFloat?
 
     var body: some View {
         Canvas { context, size in
@@ -273,7 +300,13 @@ struct FallingLeavesView: View {
                 let x = from.x + fall.drift * progress + fall.swayWidth * sin(progress * fall.duration * 2 * .pi / fall.swayPeriod)
                 let angle = loose.leaf.angle + fall.spin * progress + 18 * sin(progress * fall.duration * 2 * .pi / fall.swayPeriod + 0.6)
                 // Fades through its last stretch, so it's gone before reaching the list's lower part.
-                let opacity = progress < 0.55 ? 1 : max(0, 1 - (progress - 0.55) / 0.45)
+                var opacity = progress < 0.55 ? 1 : max(0, 1 - (progress - 0.55) / 0.45)
+                // Past the top of the card stack it's out of sight behind the cards: gone for good
+                // (faded over a short stretch, so a leaf in the margin beside the cards doesn't pop).
+                if let floor {
+                    opacity *= 1 - min(1, max(0, (y - floor - 10) / 30))
+                }
+                guard opacity > 0 else { continue }
                 var leafContext = context
                 leafContext.opacity = 0.9 * opacity
                 leafContext.translateBy(x: x, y: y)

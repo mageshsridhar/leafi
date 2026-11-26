@@ -62,6 +62,10 @@ struct WalletView: View {
     var onAddAccount: () -> Void = {}
     /// Search tab only: the summary and cards have slid away.
     @State private var collapsed = false
+    /// Scroll position and the card stack's place on screen, for the few views that follow them
+    /// (nature scene, add button). Kept out of the Wallet's own state so scrolling doesn't
+    /// redraw the Wallet.
+    @State private var scroll = WalletScroll()
 
     private var isSearchTab: Bool { searchText != nil }
     private var query: String { searchText?.wrappedValue ?? "" }
@@ -72,7 +76,8 @@ struct WalletView: View {
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
-                         glowHidden: screenAway, backdrop: !showsNature) {
+                         glowHidden: screenAway, backdrop: !showsNature,
+                         onScroll: { [scroll] in scroll.offset = $0 }) {
                 if !collapsed {
                     header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -99,6 +104,7 @@ struct WalletView: View {
                                     stackTop = $0.minY + 16
                                     cardWidth = $0.width
                                 }
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 16 } action: { [scroll] in scroll.stackTop = $0 }
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
                         Group {
@@ -121,7 +127,9 @@ struct WalletView: View {
                 if showsNature {
                     ZStack {
                         Theme.background.ignoresSafeArea()
-                        NatureHeroBackground(animated: onScreen && scenePhase == .active && !reduceMotion && !screenAway)
+                        NatureBackdrop(scroll: scroll,
+                                       animated: onScreen && scenePhase == .active && !reduceMotion && !screenAway,
+                                       hasStack: !collapsed && !wallet.cards.isEmpty)
                             .opacity(screenAway ? 0 : 1)
                     }
                 }
@@ -336,8 +344,9 @@ struct WalletView: View {
             }
         }
         .padding(.horizontal, Theme.gutter)
-        // Level with the moved-down summary; on a card page it rises back to the top, with the flight.
-        .padding(.top, showsNature && !onCard ? NatureLayout.contentInset : 0)
+        // Level with the moved-down summary and scrolling up with it until it reaches the top (then
+        // it stays there, beside the pinned filters); on a card page it rises to the top with the flight.
+        .modifier(RidesWithScroll(scroll: scroll, inset: showsNature && !onCard ? NatureLayout.contentInset : 0))
     }
 
     /// A nav button's glyph, sized to the 44 pt glass circle around it.
@@ -358,18 +367,37 @@ struct WalletView: View {
                     .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).monospacedDigit()
             }
             pills(w)
+                // On the Wallet tab the row fades out just before the add button instead of
+                // running on under its glass.
+                .mask {
+                    if isSearchTab { Rectangle().padding(.trailing, -Theme.gutter) } else {
+                        HStack(spacing: 0) {
+                            Rectangle().padding(.leading, -Theme.gutter)
+                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 20)
+                        }
+                    }
+                }
                 .padding(.trailing, isSearchTab ? 0 : BannerButton.hitSize + 8)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pinnedPillsTop = $0 }
         }
         .padding(.horizontal, Theme.gutter)
+        // Kept just clear of the status bar: a scroll view touching the safe area's edge stretches up
+        // under the status bar and then pads its content by it too, dropping the pills below the bar.
+        .padding(.top, 4)
         .padding(.bottom, 10)
+        // The same soft blur the system puts under the status bar, carried down past the pills and
+        // fading out, so the filters sit inside it rather than on a hard-edged bar.
         .background {
-            ZStack {
-                Rectangle().fill(.bar)
-                AmbientGlow(health: w.health).opacity(0.7)
-            }
-            .ignoresSafeArea(edges: .top)
-            .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay { if !showsNature { AmbientGlow(health: w.health).opacity(0.7) } }
+                .mask {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                    }
+                }
+                .padding(.bottom, -28)
+                .ignoresSafeArea(edges: .top)
         }
     }
 
@@ -664,6 +692,41 @@ private struct RaisedCards: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The Wallet's scroll position and where its card stack sits on screen. Only the views that
+/// follow them read these, so a scroll updates those alone.
+@Observable @MainActor
+final class WalletScroll {
+    var offset: CGFloat = 0
+    var stackTop: CGFloat?
+}
+
+/// The nature scene, held still and blurred as the Wallet scrolls up (like the system's blur under
+/// the status bar), and clear and moving again back at the top.
+private struct NatureBackdrop: View {
+    let scroll: WalletScroll
+    let animated: Bool
+    let hasStack: Bool
+
+    var body: some View {
+        let scrolled = scroll.offset > 2
+        let frost = min(1, max(0, scroll.offset) / 120)
+        NatureHeroBackground(animated: animated && !scrolled, fallFloor: hasStack ? scroll.stackTop : nil)
+            .blur(radius: 14 * frost)
+            // Frosted, like the system's blur: lighter as well as softer, so text over it stays easy to read.
+            .overlay { Color.white.opacity(0.35 * frost).ignoresSafeArea() }
+    }
+}
+
+/// Moves the add button up with the scrolling summary, from `inset` down to the top.
+private struct RidesWithScroll: ViewModifier {
+    let scroll: WalletScroll
+    let inset: CGFloat
+
+    func body(content: Content) -> some View {
+        content.padding(.top, max(0, inset - scroll.offset))
     }
 }
 
