@@ -19,6 +19,7 @@ struct WalletSummaryTile: View {
                 Spacer()
                 Image(systemName: "chart.line.uptrend.xyaxis")
                     .font(.body.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
                     .foregroundStyle(Theme.accent)
                     .frame(width: 36, height: 36)
                     .background(Theme.accent.opacity(0.12), in: Circle())
