@@ -64,7 +64,7 @@ struct WalletView: View {
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
                          glowHidden: screenAway) {
-                header(wallet).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
+                header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
             } content: {
                 Group {
                 if let message = app.syncMessage {
@@ -285,10 +285,13 @@ struct WalletView: View {
 
     // MARK: Header (W-1)
 
-    private func header(_ w: WalletModel) -> some View {
+    private func header(_ w: WalletModel, showsSummary: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             titleRow(font: .largeTitle.bold())
-            WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey)
+            // Nothing to sum before any card is added.
+            if showsSummary {
+                WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey)
+            }
         }
     }
 
@@ -562,17 +565,12 @@ struct WalletView: View {
         }
     }
 
+    /// No cards yet: one card-shaped prompt in the middle of the screen; tapping anywhere on it
+    /// starts linking a bank.
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "creditcard").font(.largeTitle).foregroundStyle(Theme.secondaryText)
-            Text("Add your first card").font(.headline)
-            Text("Link the cards you spend with to see where your money goes.").font(.subheadline)
-                .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
-            Button("Link a bank account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
-        }
-        .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 20)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.tileRadius))
-        .padding(.top, 24)
+        Button(action: onAddAccount) { EmptyCardPrompt() }
+            .buttonStyle(CardPressStyle())
+            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.7 }
     }
 }
 
