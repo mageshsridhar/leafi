@@ -261,6 +261,7 @@ struct WalletView: View {
                 Button { withAnimation(searchAnimation) { isSearching = true } } label: {
                     Image(systemName: "magnifyingglass")
                         .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
                         .opacity(isSearching ? 0 : 1)
                         .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
                         .background {
