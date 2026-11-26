@@ -37,7 +37,9 @@ struct WalletView: View {
     /// Cards the held card has just passed on its way up. They have to end up in front of it, so
     /// they first slip down underneath it, out of sight behind the front of the stack, and then
     /// rise back up into their new place.
-    @State private var dipping: Set<String> = []
+    /// Where each dips to: behind the front card, or, for a card becoming the front card itself,
+    /// just past the held card's bottom edge, so it can come back up over it without a pop.
+    @State private var dipping: [String: CGFloat] = [:]
     /// Set as a drag ends, so the lift's own tap doesn't also open the card.
     @State private var justReordered = false
     /// The card page's summary, list and buttons are showing.
@@ -363,11 +365,11 @@ struct WalletView: View {
                 .offset(y: behind && screenAway ? -drift : 0)
                 .scaleEffect(held ? 1.03 : 1)
                 .offset(y: held ? CGFloat(index) * offset + dragDY
-                        : dipping.contains(card.id) ? CGFloat(w.cards.count - 1) * offset : CGFloat(slot) * offset)
+                        : dipping[card.id] ?? CGFloat(slot) * offset)
                 // Layered by where it is: cards nearer the front still lie over the held card, and it
                 // passes over or under each neighbour as it crosses that card's place.
                 .zIndex(held && offset > 0 ? (CGFloat(index) * offset + dragDY) / offset
-                        : dipping.contains(card.id) ? -1 : Double(slot))
+                        : dipping[card.id] != nil ? -1 : Double(slot))
                 .simultaneousGesture(reorder(card.id, index: index, step: offset, count: w.cards.count),
                                      including: selectedCardID == nil ? .all : .none)
                 .accessibilityAction(named: "Move up") { move(card.id, by: -1, in: w.cards) }
@@ -397,8 +399,16 @@ struct WalletView: View {
                 if to < current.to {
                     // Moving up: the cards it passes go down under it, then come back up in front.
                     let ids = (to..<current.to).map { slotWhileDraggingID(at: $0, current) }
-                    withAnimation(WalletHero.dip) { dipping.formUnion(ids); drag?.to = to } completion: {
-                        withAnimation(WalletHero.shuffle) { dipping.subtract(ids) }
+                    var next = current; next.to = to
+                    let heldTop = CGFloat(index) * step + dy
+                    let targets = Dictionary(uniqueKeysWithValues: ids.map { id in
+                        // A card with others in front of it hides behind the front card; one that
+                        // becomes the front card has nothing to hide behind, so it clears the held card.
+                        let becomesFront = slotWhileDragging(id, next, ids: makeModel().cards.map(\.id)) == count - 1
+                        return (id, becomesFront ? heldTop + cardHeight + 8 : CGFloat(count - 1) * step)
+                    })
+                    withAnimation(WalletHero.dip) { dipping.merge(targets) { _, new in new }; drag?.to = to } completion: {
+                        withAnimation(WalletHero.shuffle) { for id in ids { dipping[id] = nil } }
                     }
                 } else {
                     withAnimation(WalletHero.shuffle) { drag?.to = to }
@@ -437,7 +447,7 @@ struct WalletView: View {
             }
             self.drag = nil
             dragDY = 0
-            dipping = []
+            dipping = [:]
         }
         // The press that ends a drag also finishes the card's button tap; ignore that one.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { justReordered = false }
