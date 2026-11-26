@@ -53,19 +53,13 @@ enum WalletHero {
     static let searchID = "search"
     static let animation = Animation.spring(duration: 0.3)
 
-    // Opening a card is one motion: the card flies, the other cards fold into its place, the Wallet
-    // drifts away and the details rise in before the card lands. Closing runs it in reverse.
-    // Springs without bounce: a tap carries no momentum, so overshoot would read as wobble.
-    static let flight = Animation.spring(duration: 0.4)
-    static let details = Animation.spring(duration: 0.3)
-    /// How far into the flight the details start, so they arrive just as the card settles.
-    static let detailsLead = 0.12
-    /// The other cards fade out fast (gone before the details arrive) and back in over the flight.
-    /// Opacity only, so a curve rather than a spring.
-    static let othersOut = Animation.easeOut(duration: 0.15)
-    static let othersIn = Animation.easeOut(duration: 0.3)
+    // Opening a card is one motion: the card flies to the card page while everything else leaves the
+    // screen (above it up, below it down) and the details rise in before it lands. Closing runs it in
+    // reverse. Springs without bounce: a tap carries no momentum, so overshoot would read as wobble.
+    static let flight = Animation.spring(duration: 0.6)
+    static let details = Animation.spring(duration: 0.45)
+    /// How far into the flight the details start, so they arrive as the card settles.
+    static let detailsLead = 0.2
     /// With Reduce Motion on, a card opens and closes with this crossfade and nothing moves.
     static let crossfade = Animation.easeInOut(duration: 0.2)
-    /// How far the rest of the Wallet drifts (up above the card, down below it) as it fades.
-    static let drift: CGFloat = 40
 }
