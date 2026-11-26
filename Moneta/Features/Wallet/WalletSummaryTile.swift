@@ -8,7 +8,9 @@ struct WalletSummaryTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Spent in \(month.name)").font(.subheadline).foregroundStyle(Theme.secondaryText)
+            // Primary, not the secondary gray: on the glow the gray drops below 4.5:1. Size alone
+            // keeps it the quieter of the two.
+            Text("Spent in \(month.name)").font(.subheadline).foregroundStyle(.primary)
             Text(MoneyFormat.amount(spent < 0 ? -spent : spent))
                 .font(.system(.largeTitle, weight: .bold)).monospacedDigit()
                 .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.6)
