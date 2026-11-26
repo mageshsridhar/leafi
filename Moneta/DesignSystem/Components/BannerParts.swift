@@ -47,6 +47,8 @@ struct BannerButtonLabel: View {
     var body: some View {
         Image(systemName: systemImage)
             .font(.body.weight(.semibold))
+            // The circle has a fixed size, so the glyph stops growing before it overflows it.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
             .foregroundStyle(onLight ? Color.primary : .white)
             .background(onLight ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
@@ -72,6 +74,7 @@ struct BannerButton: View {
                 if let systemImage { Image(systemName: systemImage) } else { Text(text ?? "") }
             }
             .font(.body.weight(.semibold))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: Self.visualSize, height: Self.visualSize)
             .foregroundStyle(onLight ? Color.primary : .white)
             .background(onLight ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(.white.opacity(0.22)), in: Circle())
