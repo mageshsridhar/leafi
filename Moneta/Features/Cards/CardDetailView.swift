@@ -13,6 +13,7 @@ struct CardDetailView: View {
     }
 
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let cardID: String
     var hero: Hero?
     @State private var showingColor = false
@@ -46,7 +47,7 @@ struct CardDetailView: View {
                                 }
                             }
                         }
-                        .transition(.opacity.combined(with: .offset(y: 30)))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 30)))
                     }
                 }
                 .padding(.horizontal, Theme.gutter)
@@ -67,7 +68,8 @@ struct CardDetailView: View {
                 }
             }
             // Mirrors closing: the card lands first, then the summary and list come in.
-            .onChange(of: hero?.cardShown ?? false) { _, shown in
+            // `initial`: with Reduce Motion the card is shown from the start (no flight to wait for).
+            .onChange(of: hero?.cardShown ?? false, initial: true) { _, shown in
                 if shown { withAnimation(WalletHero.details) { contentShown = true } }
             }
             .sheet(isPresented: $showingColor) {

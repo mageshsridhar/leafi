@@ -3,6 +3,7 @@ import SwiftUI
 /// Home screen: cards, spending and transactions (W-1 to W-8).
 struct WalletView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter: WalletFilter = .all
     @State private var search = ""
     @State private var isSearching = false
@@ -43,7 +44,7 @@ struct WalletView: View {
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
                          glowHidden: screenAway) {
-                header(wallet).skeleton(loading).away(screenAway, drift: -WalletHero.drift)
+                header(wallet).skeleton(loading).away(screenAway, drift: -drift)
             } content: {
                 Group {
                 if let message = app.syncMessage {
@@ -55,7 +56,7 @@ struct WalletView: View {
                     NeedsAttentionNotice(notice: notice) { open(notice.firstCard.id) }
                 }
                 }
-                .away(screenAway, drift: -WalletHero.drift)
+                .away(screenAway, drift: -drift)
                 if wallet.cards.isEmpty && !loading {
                     emptyState
                 } else {
@@ -74,10 +75,13 @@ struct WalletView: View {
                                 list(loading ? Placeholder.wallet : wallet).skeleton(loading)
                             }
                         }
-                        .away(screenAway, drift: WalletHero.drift)
+                        .away(screenAway, drift: drift)
                     }
                 }
             }
+            // One blur over the scroll view (screen-sized), not one per section: the list isn't
+            // lazy, so blurring it directly would redraw every transaction off screen each frame.
+            .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             .overlay(alignment: .top) {
                 let pinned = !isSearching && !wallet.cards.isEmpty && WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop)
                 // Always laid out so its pill row can be measured; hidden (also from VoiceOver) until pinned.
@@ -85,7 +89,8 @@ struct WalletView: View {
                     if pinned { pinnedBar(wallet).transition(.opacity) } else { pinnedBar(wallet).hidden() }
                 }
                 .animation(.easeOut(duration: 0.15), value: pinned)
-                .away(screenAway, drift: -WalletHero.drift)
+                .away(screenAway, drift: -drift)
+                .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             }
             // Search and card detail open as layers above the Wallet, so the Wallet never re-lays out
             // underneath them and the matched elements (search button, tapped card) can fly smoothly.
@@ -116,6 +121,8 @@ struct WalletView: View {
     }
 
     private var searchAnimation: Animation { WalletHero.animation }
+    /// How far the rest of the Wallet drifts while a card is open; nothing moves with Reduce Motion.
+    private var drift: CGFloat { reduceMotion ? 0 : WalletHero.drift }
 
     /// The other cards tuck in behind the card and fade out, then a copy of the card flies from the
     /// stack to the card page. The page goes up (see-through) at the tap, so its card slot is laid out and measured by the
@@ -123,6 +130,13 @@ struct WalletView: View {
     private func open(_ cardID: String) {
         guard selectedCardID == nil, flight == nil else { return }
         selectedCardID = cardID
+        if reduceMotion {
+            // Nothing moves: the stack fades out as the page and its card fade in.
+            withAnimation(WalletHero.crossfade) {
+                hiddenCardID = cardID; othersFaded = true; screenAway = true; landedCardID = cardID
+            }
+            return
+        }
         liftedCardID = cardID
         withAnimation(WalletHero.tuck) { focusedCardID = cardID } completion: {
             // They sit exactly behind the card now, so hiding them at once looks the same as a fade, minus the wait.
@@ -153,6 +167,12 @@ struct WalletView: View {
         let to = slot.offsetBy(dx: 0, dy: CGFloat(cards.count - 1 - index) * step)
         try? app.ledger.bringToFront(cardID)
         app.didEdit()
+        if reduceMotion {
+            withAnimation(WalletHero.crossfade) {
+                landedCardID = nil; selectedCardID = nil; hiddenCardID = nil; othersFaded = false; screenAway = false
+            }
+            return
+        }
         landedCardID = nil
         selectedCardID = nil
         flight = CardFlight(cardID: cardID, from: from, to: to) {
@@ -417,9 +437,10 @@ struct CardFlight: Identifiable {
     let onLanded: () -> Void
 }
 
-/// A copy of the card, drawn above everything and moved with plain frame and position changes.
-/// It starts from `from` and animates to `to` from its own `onAppear`, so the start position is
-/// always drawn first however long the main thread is busy.
+/// A copy of the card, drawn above everything. It is laid out once at its destination and moved
+/// there with offset and scale only (transforms, so its text never re-lays out mid-flight). It
+/// starts from `from` and animates from its own `onAppear`, so the start position is always drawn
+/// first however long the main thread is busy.
 private struct FlyingCard: View {
     let face: CardFace
     let flight: CardFlight
@@ -428,8 +449,12 @@ private struct FlyingCard: View {
     var body: some View {
         GeometryReader { proxy in
             let origin = proxy.frame(in: .global).origin
-            let rect = (arrived ? flight.to : flight.from).offsetBy(dx: -origin.x, dy: -origin.y)
-            face.frame(width: rect.width, height: rect.height).position(x: rect.midX, y: rect.midY)
+            let end = flight.to.offsetBy(dx: -origin.x, dy: -origin.y)
+            let now = (arrived ? flight.to : flight.from).offsetBy(dx: -origin.x, dy: -origin.y)
+            face.frame(width: end.width, height: end.height)
+                .scaleEffect(end.width > 0 ? now.width / end.width : 1)
+                .position(x: end.midX, y: end.midY)
+                .offset(x: now.midX - end.midX, y: now.midY - end.midY)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -441,8 +466,9 @@ private struct FlyingCard: View {
 }
 
 private extension View {
-    /// While a card is open, the rest of the Wallet drifts away from it, blurs and fades.
+    /// While a card is open, the rest of the Wallet drifts away from it and fades (the blur is
+    /// applied once, over the whole scroll view).
     func away(_ away: Bool, drift: CGFloat) -> some View {
-        offset(y: away ? drift : 0).blur(radius: away ? 12 : 0).opacity(away ? 0 : 1)
+        offset(y: away ? drift : 0).opacity(away ? 0 : 1)
     }
 }
