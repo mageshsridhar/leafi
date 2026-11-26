@@ -359,7 +359,9 @@ struct WalletView: View {
                 .offset(y: behind && screenAway ? -drift : 0)
                 .scaleEffect(held ? 1.03 : 1)
                 .offset(y: held ? CGFloat(index) * offset + dragDY : CGFloat(slot) * offset)
-                .zIndex(held ? 100 : Double(slot))
+                // Layered by where it is: cards nearer the front still lie over the held card, and it
+                // passes over or under each neighbour as it crosses that card's place.
+                .zIndex(held && offset > 0 ? (CGFloat(index) * offset + dragDY) / offset : Double(slot))
                 .simultaneousGesture(reorder(card.id, index: index, step: offset, count: w.cards.count),
                                      including: selectedCardID == nil ? .all : .none)
                 .accessibilityAction(named: "Move up") { move(card.id, by: -1, in: w.cards) }
