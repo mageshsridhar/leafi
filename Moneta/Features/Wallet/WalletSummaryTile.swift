@@ -10,20 +10,10 @@ struct WalletSummaryTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Spent in \(month.name)").font(.caption).foregroundStyle(Theme.secondaryText)
-                    Text(MoneyFormat.amount(spent < 0 ? -spent : spent)).font(.title3.bold()).monospacedDigit()
-                        .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
-                }
-                Spacer()
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.body.weight(.semibold))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 36, height: 36)
-                    .background(Theme.accent.opacity(0.12), in: Circle())
-                    .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Spent in \(month.name)").font(.caption).foregroundStyle(Theme.secondaryText)
+                Text(MoneyFormat.amount(spent < 0 ? -spent : spent)).font(.title3.bold()).monospacedDigit()
+                    .foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.7)
             }
             if !breakdown.isEmpty {
                 SegmentedBar(segments: breakdown.map { .init(color: Theme.color(for: $0.category), weight: NSDecimalNumber(decimal: $0.amount).doubleValue) })
