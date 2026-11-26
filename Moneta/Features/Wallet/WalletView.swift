@@ -20,8 +20,11 @@ struct WalletView: View {
     @State private var flight: CardFlight?
     @State private var backdropShown = false
     @State private var frames = CardFrames()
-    /// Stays set until the other cards have stepped back in after a card returns to the stack.
+    /// The other cards are tucked behind this one (they slide to its place, underneath it).
     @State private var focusedCardID: String?
+    /// Drawn above the rest of the stack from the tap until the others are back in place, so they
+    /// always pass behind it.
+    @State private var liftedCardID: String?
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
@@ -108,13 +111,14 @@ struct WalletView: View {
 
     private var searchAnimation: Animation { WalletHero.animation }
 
-    /// The other cards step aside, then a copy of the card flies from the stack to the card page.
+    /// The other cards tuck in behind the card, then a copy of the card flies from the stack to the card page.
     /// The page goes up (see-through) at the tap, so its card slot is laid out and measured by the
     /// time the flight starts.
     private func open(_ cardID: String) {
         guard selectedCardID == nil, flight == nil else { return }
         selectedCardID = cardID
-        withAnimation(WalletHero.stepAside) { focusedCardID = cardID } completion: {
+        liftedCardID = cardID
+        withAnimation(WalletHero.tuck) { focusedCardID = cardID } completion: {
             guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
             hiddenCardID = cardID
             flight = CardFlight(cardID: cardID, from: from, to: to) {
@@ -125,7 +129,8 @@ struct WalletView: View {
         }
     }
 
-    /// Mirrors opening: the card page has faded its details; the copy flies home, then the others step back in.
+    /// Mirrors opening: the card page has faded its details; the copy flies home, then the others
+    /// slide out from behind it.
     private func close(_ cardID: String) {
         guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
         landedCardID = nil
@@ -133,7 +138,7 @@ struct WalletView: View {
         flight = CardFlight(cardID: cardID, from: from, to: to) {
             flight = nil
             hiddenCardID = nil
-            withAnimation(WalletHero.stepAside) { focusedCardID = nil }
+            withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
         }
         withAnimation(WalletHero.flight) { backdropShown = false }
     }
@@ -141,7 +146,7 @@ struct WalletView: View {
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        backdropShown = false; focusedCardID = nil
+        backdropShown = false; focusedCardID = nil; liftedCardID = nil
     }
 
     private func face(_ card: Card, _ w: WalletModel) -> CardFace {
@@ -269,8 +274,10 @@ struct WalletView: View {
     private func stack(_ w: WalletModel) -> some View {
         let offset = WalletModel.stackOffset(cardCount: w.cards.count, base: stripHeight)
         return ZStack(alignment: .top) {
+            let focusedIndex = w.cards.firstIndex { $0.id == focusedCardID }
             ForEach(Array(w.cards.enumerated()), id: \.element.id) { index, card in
-                let stepAside = focusedCardID != nil && focusedCardID != card.id
+                // While a card is open the others sit exactly behind it, hidden by it.
+                let place = focusedIndex ?? index
                 Button { open(card.id) } label: {
                     face(card, w)
                         // Swapped at once for the flying copy, drawn in the same spot.
@@ -278,11 +285,8 @@ struct WalletView: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frames.stackCards[card.id] = $0 }
                 }
                 .buttonStyle(CardPressStyle())
-                // Like Apple Wallet, the other cards step aside while one is open, so the returning
-                // card isn't suddenly covered by the cards in front of it.
-                .opacity(stepAside ? 0 : 1)
-                .offset(y: stepAside ? 40 : 0)
-                .offset(y: CGFloat(index) * offset)
+                .offset(y: CGFloat(place) * offset)
+                .zIndex(liftedCardID == card.id ? 1 : 0)
             }
         }
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
