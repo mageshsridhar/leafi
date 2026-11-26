@@ -5,15 +5,14 @@ import SwiftUI
 struct EmptyCardPrompt: View {
     /// A real card colour, so the prompt reads as "your card goes here".
     private static let style = CardStyle(hex: "#2563EB")
-    private static let radius: CGFloat = 18
     private static let inset: CGFloat = 10
 
     var body: some View {
         let style = Self.style
         VStack(alignment: .leading) {
             HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .bold))
+                Image(systemName: "building.columns")
+                    .font(.system(size: 12, weight: .semibold))
                     .frame(width: 26, height: 26)
                     .foregroundStyle(style.logoForeground)
                     .background(style.logoBackground, in: RoundedRectangle(cornerRadius: 7))
@@ -22,11 +21,7 @@ struct EmptyCardPrompt: View {
                     Text("Link a bank account").font(.caption).opacity(CardStyle.captionOpacity).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
-            Spacer(minLength: 8)
-            Text("See where your money goes, card by card.")
-                .font(.footnote).opacity(CardStyle.captionOpacity)
-                .lineLimit(2).minimumScaleFactor(0.7)
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             HStack {
                 Text("•••• ••••").font(.footnote.monospaced()).opacity(CardStyle.captionOpacity)
                 Spacer()
@@ -40,11 +35,18 @@ struct EmptyCardPrompt: View {
         .padding(18)
         .frame(maxWidth: .infinity)
         .aspectRatio(CardFace.aspectRatio, contentMode: .fit)
-        .background(style.fill, in: RoundedRectangle(cornerRadius: Self.radius))
+        // A large, faded plus across the middle of the card: the tap target says what it does.
+        .background(alignment: .center) {
+            Image(systemName: "plus")
+                .font(.system(size: 72, weight: .light))
+                .foregroundStyle(style.foreground.opacity(0.25))
+                .accessibilityHidden(true)
+        }
+        .background(style.fill, in: CardShape())
         .padding(Self.inset)
-        // Outer radius = inner radius + inset, so the outline runs parallel to the card.
+        // Corners concentric with the card's, so the outline runs parallel to it.
         .overlay {
-            RoundedRectangle(cornerRadius: Self.radius + Self.inset)
+            CardShape(outset: Self.inset)
                 .strokeBorder(Theme.secondaryText, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
         }
         .accessibilityElement(children: .ignore)
