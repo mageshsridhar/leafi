@@ -22,7 +22,8 @@ struct WalletSearchBar: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryText)
-                TextField("Merchant, amount or note", text: $text)
+                // The title is the field's spoken name; the prompt shows an example of what to type.
+                TextField("Search transactions", text: $text, prompt: Text("Starbucks, 12.50, dinner"))
                     .focused($focused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()

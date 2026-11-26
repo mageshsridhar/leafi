@@ -393,7 +393,7 @@ struct WalletView: View {
             Text("Add your first card").font(.headline)
             Text("Link the cards you spend with to see where your money goes.").font(.subheadline)
                 .foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
-            Button("Add an account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
+            Button("Link a bank account", action: onAddAccount).buttonStyle(.borderedProminent).tint(Theme.accent)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 20)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.tileRadius))
