@@ -47,19 +47,22 @@ struct NatureLayout {
     let safeTop: CGFloat
 
     var sx: CGFloat { size.width / 390 }
-    /// Branch artwork y 0…215 maps from just above the screen top to the bottom of the status bar,
-    /// so the summary's label below stays clear.
-    var branchTop: CGFloat { -10 }
-    var branchSY: CGFloat { (safeTop + 2) / 215 }
+    /// How far the Wallet's content moves down to give the branch its own band below the status bar.
+    static let contentInset: CGFloat = 84
+
+    /// Branch artwork y 0…215 maps onto a band from just inside the status bar to the top of the
+    /// (moved-down) summary, so the summary's label stays clear.
+    var branchTop: CGFloat { safeTop - 24 }
+    var branchSY: CGFloat { (Self.contentInset + 16) / 215 }
     /// Leaves keep their shape: a uniform scale, a little smaller than the artwork's.
-    var leafScale: CGFloat { 0.62 * sx }
+    var leafScale: CGFloat { 0.66 * sx }
 
     func branchPoint(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
         CGPoint(x: x * sx, y: branchTop + y * branchSY)
     }
 
     /// Clouds start below the branch and hug the edges (compressed toward their own side).
-    var cloudTop: CGFloat { safeTop + 40 }
+    var cloudTop: CGFloat { safeTop + Self.contentInset + 40 }
     var cloudSquash: CGFloat { 0.45 }
 }
 
@@ -148,53 +151,24 @@ struct BranchView: View {
                 let base = layout.branchPoint(leaf.x, leaf.y)
                 leafContext.translateBy(x: base.x + shift, y: base.y + shift * 0.4)
                 leafContext.rotate(by: .degrees(leaf.angle + swing))
-                leafContext.scaleBy(x: leaf.scale * layout.leafScale, y: leaf.scale * layout.leafScale)
-                LeafArt.draw(leaf.kind, in: leafContext)
+                let size = leaf.scale * layout.leafScale * LeafShapes.scale[leaf.shape]
+                leafContext.scaleBy(x: size, y: size)
+                LeafArt.draw(leaf, in: leafContext)
             }
         }
     }
 }
 
-/// One leaf, drawn pointing up from its stem at the origin (in the artwork's own units).
+/// Leaves are one of the five solid shapes in one of five blues, picked at random per leaf.
 enum LeafArt {
-    enum Kind { case a, b, loose }
+    /// Light sky to deep cobalt.
+    static let palette: [Color] = [
+        Color(hex: "#8FD3FF"), Color(hex: "#4BB4F2"), Color(hex: "#1E8FD6"), Color(hex: "#0F68B3"), Color(hex: "#0A4A8A"),
+    ]
 
-    static func draw(_ kind: Kind, in context: GraphicsContext) {
-        let (blade, vein, colors, start, end, veinColor): (Path, Path, [Color], CGPoint, CGPoint, Color)
-        switch kind {
-        case .a:
-            blade = Path { p in
-                p.move(to: .zero)
-                p.addCurve(to: CGPoint(x: 0, y: -61), control1: CGPoint(x: -19, y: -18), control2: CGPoint(x: -20, y: -43))
-                p.addCurve(to: .zero, control1: CGPoint(x: 20, y: -43), control2: CGPoint(x: 19, y: -18))
-            }
-            vein = Path { p in p.move(to: CGPoint(x: 0, y: -2)); p.addQuadCurve(to: CGPoint(x: 0, y: -58), control: CGPoint(x: 1, y: -29)) }
-            colors = [Color(hex: "#54C9F4"), Color(hex: "#168BD0"), Color(hex: "#07539B")]
-            start = CGPoint(x: -20, y: -61); end = CGPoint(x: 20, y: 0)
-            veinColor = Color(hex: "#B7EFFF").opacity(0.5)
-        case .b:
-            blade = Path { p in
-                p.move(to: .zero)
-                p.addCurve(to: CGPoint(x: -28, y: -51), control1: CGPoint(x: -16, y: -14), control2: CGPoint(x: -35, y: -31))
-                p.addCurve(to: .zero, control1: CGPoint(x: -7, y: -52), control2: CGPoint(x: 10, y: -31))
-            }
-            vein = Path { p in p.move(to: CGPoint(x: 0, y: -2)); p.addQuadCurve(to: CGPoint(x: -26, y: -49), control: CGPoint(x: -10, y: -28)) }
-            colors = [Color(hex: "#83E0F7"), Color(hex: "#1685C9")]
-            start = CGPoint(x: -35, y: -52); end = CGPoint(x: 10, y: 0)
-            veinColor = Color(hex: "#D4F7FF").opacity(0.48)
-        case .loose:
-            blade = Path { p in
-                p.move(to: .zero)
-                p.addCurve(to: CGPoint(x: 2, y: -69), control1: CGPoint(x: -23, y: -17), control2: CGPoint(x: -24, y: -48))
-                p.addCurve(to: .zero, control1: CGPoint(x: 24, y: -48), control2: CGPoint(x: 19, y: -17))
-            }
-            vein = Path { p in p.move(to: CGPoint(x: 0, y: -2)); p.addQuadCurve(to: CGPoint(x: 2, y: -66), control: CGPoint(x: 3, y: -34)) }
-            colors = [Color(hex: "#79DFF8"), Color(hex: "#168FD2"), Color(hex: "#07559C")]
-            start = CGPoint(x: -24, y: -69); end = CGPoint(x: 24, y: 0)
-            veinColor = Color(hex: "#D5F7FF").opacity(0.55)
-        }
-        context.fill(blade, with: .linearGradient(Gradient(colors: colors), startPoint: start, endPoint: end))
-        context.stroke(vein, with: .color(veinColor), lineWidth: 1.2)
+    /// Draws a leaf pointing up from its stem at the origin (in the artwork's own units).
+    static func draw(_ leaf: NatureArt.Leaf, in context: GraphicsContext) {
+        context.fill(LeafShapes.paths[leaf.shape], with: .color(palette[leaf.color]))
     }
 }
 
@@ -223,9 +197,9 @@ struct FallingLeavesView: View {
                 leafContext.opacity = 0.9 * opacity
                 leafContext.translateBy(x: x, y: y)
                 leafContext.rotate(by: .degrees(angle))
-                let scale = leaf.scale * layout.leafScale
-                leafContext.scaleBy(x: scale, y: scale)
-                LeafArt.draw(leaf.kind, in: leafContext)
+                let size = leaf.scale * layout.leafScale * LeafShapes.scale[leaf.shape]
+                leafContext.scaleBy(x: size, y: size)
+                LeafArt.draw(leaf, in: leafContext)
             }
         }
     }
@@ -306,7 +280,9 @@ enum NatureArt {
         let y: CGFloat
         let angle: Double
         let scale: CGFloat
-        let kind: LeafArt.Kind
+        /// Which of the five leaf shapes, and which of the five blues.
+        let shape: Int
+        let color: Int
         /// Wind: swing in degrees, period in seconds, phase in radians.
         let sway: Double
         let period: Double
@@ -350,18 +326,19 @@ enum NatureArt {
     /// The SVG's 17 leaves plus 8 more along the twigs for a fuller canopy (25 in all). The few
     /// that hung straight down near the summary are turned to the side.
     static let leaves: [Leaf] = {
-        let raw: [(CGFloat, CGFloat, Double, CGFloat, LeafArt.Kind)] = [
-            (34, 176, -53, 0.78, .a), (61, 160, 35, 0.80, .b), (96, 87, -24, 0.88, .a), (103, 82, 48, 0.75, .b),
-            (137, 139, -42, 0.86, .a), (159, 62, -18, 0.86, .b), (167, 53, 29, 0.75, .a), (133, 215, 55, 0.72, .b),
-            (185, 147, 62, 0.75, .a), (251, 37, -22, 0.90, .a), (251, 35, 43, 0.80, .b), (223, 193, 72, 0.75, .a),
-            (309, 164, 140, 0.85, .a), (352, 21, 35, 0.86, .b), (352, 20, -25, 0.90, .a), (290, 90, -50, 0.78, .b),
-            (370, 43, 55, 0.68, .a),
-            (78, 128, -30, 0.70, .a), (124, 128, 30, 0.68, .b), (213, 104, -35, 0.72, .a), (232, 80, 25, 0.70, .b),
-            (300, 72, -40, 0.70, .a), (318, 55, 30, 0.66, .b), (150, 98, -20, 0.66, .a), (60, 150, -60, 0.70, .b),
+        let raw: [(CGFloat, CGFloat, Double, CGFloat)] = [
+            (34, 176, -53, 0.78), (61, 160, 35, 0.80), (96, 87, -24, 0.88), (103, 82, 48, 0.75),
+            (137, 139, -42, 0.86), (159, 62, -18, 0.86), (167, 53, 29, 0.75), (133, 215, 55, 0.72),
+            (185, 147, 62, 0.75), (251, 37, -22, 0.90), (251, 35, 43, 0.80), (223, 193, 72, 0.75),
+            (309, 164, 140, 0.85), (352, 21, 35, 0.86), (352, 20, -25, 0.90), (290, 90, -50, 0.78),
+            (370, 43, 55, 0.68),
+            (78, 128, -30, 0.70), (124, 128, 30, 0.68), (213, 104, -35, 0.72), (232, 80, 25, 0.70),
+            (300, 72, -40, 0.70), (318, 55, 30, 0.66), (150, 98, -20, 0.66), (60, 150, -60, 0.70),
         ]
         var rng = SeededRandom(seed: 0xB1_0E_1EAF)
-        return raw.map { x, y, angle, scale, kind in
-            Leaf(x: x, y: y, angle: angle, scale: scale, kind: kind,
+        return raw.map { x, y, angle, scale in
+            Leaf(x: x, y: y, angle: angle, scale: scale,
+                 shape: Int(rng.next(in: 0...4.999)), color: Int(rng.next(in: 0...4.999)),
                  sway: rng.next(in: 2.5...5.5), period: rng.next(in: 3.2...5.8), phase: rng.next(in: 0...(2 * .pi)))
         }
     }()
