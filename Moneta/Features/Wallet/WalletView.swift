@@ -285,7 +285,9 @@ struct WalletView: View {
     private func header(_ w: WalletModel, showsSummary: Bool) -> some View {
         // No title: the month's spending is the first thing on the screen. Room is kept on the
         // right for the add button, which floats there.
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
+            // With the nature scene, everything starts lower to give its branch room.
+            Color.clear.frame(height: showsNature ? NatureLayout.contentInset : 0)
             // Nothing to sum before any card is added; the row still holds the add button's place.
             if showsSummary {
                 WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
@@ -334,6 +336,8 @@ struct WalletView: View {
             }
         }
         .padding(.horizontal, Theme.gutter)
+        // Level with the moved-down summary; on a card page it rises back to the top, with the flight.
+        .padding(.top, showsNature && !onCard ? NatureLayout.contentInset : 0)
     }
 
     /// A nav button's glyph, sized to the 44 pt glass circle around it.
