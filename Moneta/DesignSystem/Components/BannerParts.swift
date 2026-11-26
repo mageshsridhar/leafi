@@ -103,6 +103,8 @@ struct BannerScreen<Header: View, Content: View>: View {
     /// False when the screen draws its own backdrop behind this one (the Wallet's nature scene):
     /// no glow and no page colour here, so it shows through.
     var backdrop = true
+    /// How far the content has scrolled up from rest (negative while pulled down).
+    var onScroll: ((CGFloat) -> Void)? = nil
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
@@ -138,6 +140,9 @@ struct BannerScreen<Header: View, Content: View>: View {
                     .animation(.smooth(duration: 0.45), value: bannerHeight)
                     .animation(.smooth(duration: 0.45), value: fade)
             }
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+            onScroll?(offset)
         }
         .background(backdrop ? Theme.background : .clear)
     }
