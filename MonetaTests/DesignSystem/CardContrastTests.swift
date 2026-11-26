@@ -24,6 +24,19 @@ struct CardContrastTests {
         #expect(ratio(caption, card) >= 4.5, "\(hex) caption")
     }
 
+    /// The glass sheen lightens the top-left corner, right where the card's name sits.
+    @Test(arguments: CardColor.presets)
+    func textStillPassesUnderTheSheen(_ hex: String) {
+        let style = CardStyle(hex: hex)
+        let base = HexColor(hex)!, s = CardSurface.sheenPeak(usesDarkText: style.usesDarkText)
+        let card = (255 * s + Double(base.red) * (1 - s), 255 * s + Double(base.green) * (1 - s), 255 * s + Double(base.blue) * (1 - s))
+        let text: Double = style.usesDarkText ? 18 : 255
+        let a = CardStyle.captionOpacity
+        let caption = (text * a + card.0 * (1 - a), text * a + card.1 * (1 - a), text * a + card.2 * (1 - a))
+        #expect(ratio((text, text, text), card) >= 4.5, "\(hex) text")
+        #expect(ratio(caption, card) >= 4.5, "\(hex) caption")
+    }
+
     @Test func textColorIsWhicheverReadsBetter() {
         #expect(CardStyle(hex: "#FF4D5E").usesDarkText)   // coral: dark text 5.8:1 vs white ~3:1
         #expect(!CardStyle(hex: "#1D1D20").usesDarkText)

@@ -42,7 +42,7 @@ struct EmptyCardPrompt: View {
                 .foregroundStyle(style.foreground.opacity(0.25))
                 .accessibilityHidden(true)
         }
-        .background(style.fill, in: CardShape())
+        .modifier(CardSurface(style: style))
         .padding(Self.inset)
         // Corners concentric with the card's, so the outline runs parallel to it.
         .overlay {
