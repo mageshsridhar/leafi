@@ -238,26 +238,60 @@ enum ClusterImages {
     struct Pair {
         let back: Image
         let front: Image
+        /// The same pictures as bitmaps, for the Core Animation scene's layers.
+        let backBitmap: CGImage?
+        let frontBitmap: CGImage?
     }
 
     private static var cache: [CGFloat: [Pair]] = [:]
+    private static var looseCache: [CGFloat: [CGImage?]] = [:]
 
     static func images(scale: CGFloat) -> [Pair] {
         if let cached = cache[scale] { return cached }
         let pairs = NatureArt.clusters.indices.map { index in
-            Pair(back: render(ClusterLayer(cluster: index, front: false), scale: scale),
-                 front: render(ClusterLayer(cluster: index, front: true), scale: scale))
+            let back = render(ClusterLayer(cluster: index, front: false), scale: scale)
+            let front = render(ClusterLayer(cluster: index, front: true), scale: scale)
+            return Pair(back: image(back, scale: scale), front: image(front, scale: scale),
+                        backBitmap: back, frontBitmap: front)
         }
         cache[scale] = pairs
         return pairs
     }
 
-    private static func render(_ layer: ClusterLayer, scale: CGFloat) -> Image {
-        let renderer = ImageRenderer(content: layer)
-        renderer.scale = scale
-        guard let image = renderer.cgImage else { return Image(decorative: "") }
-        return Image(decorative: image, scale: scale)
+    /// Each loose leaf on its own, stem at the centre, pointing up (the layer turns it).
+    static func looseLeaves(scale: CGFloat) -> [CGImage?] {
+        if let cached = looseCache[scale] { return cached }
+        let images = NatureArt.looseLeaves.map { render(SingleLeaf(leaf: $0.leaf), scale: scale) }
+        looseCache[scale] = images
+        return images
     }
+
+    private static func render(_ content: some View, scale: CGFloat) -> CGImage? {
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = scale
+        return renderer.cgImage
+    }
+
+    private static func image(_ bitmap: CGImage?, scale: CGFloat) -> Image {
+        bitmap.map { Image(decorative: $0, scale: scale) } ?? Image(decorative: "")
+    }
+}
+
+/// One leaf, stem at the centre of a square just big enough for it.
+private struct SingleLeaf: View {
+    let leaf: NatureArt.Leaf
+
+    var body: some View {
+        let extent = SingleLeaf.extent
+        Canvas { context, _ in
+            var leafContext = context
+            leafContext.translateBy(x: extent, y: extent)
+            LeafArt.draw(leaf, in: leafContext)
+        }
+        .frame(width: extent * 2, height: extent * 2)
+    }
+
+    static var extent: CGFloat { (61 * 0.44 * NatureLayout.leafUnit + 4).rounded(.up) }
 }
 
 /// One half of a leaf cluster, centred in a square just big enough for it.
