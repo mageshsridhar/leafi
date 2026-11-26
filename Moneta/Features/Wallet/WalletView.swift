@@ -417,6 +417,10 @@ struct WalletView: View {
                 .accessibilityAction(named: "Move down") { move(card.id, by: 1, in: w.cards) }
             }
         }
+        // Always the full width on offer. The card width is measured from this frame and the height
+        // follows from it, so a frame that hugged its cards could lock in a narrow width: with one
+        // card, a small early measurement kept itself going and the card drew at half width.
+        .frame(maxWidth: .infinity)
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
     }
 
