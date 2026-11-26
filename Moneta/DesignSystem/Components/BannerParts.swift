@@ -100,6 +100,9 @@ struct BannerScreen<Header: View, Content: View>: View {
     var ambient = false
     /// Fades the glow out (the Wallet does while a card is open over it).
     var glowHidden = false
+    /// False when the screen draws its own backdrop behind this one (the Wallet's nature scene):
+    /// no glow and no page colour here, so it shows through.
+    var backdrop = true
     @ViewBuilder let header: Header
     @ViewBuilder let content: Content
 
@@ -115,7 +118,8 @@ struct BannerScreen<Header: View, Content: View>: View {
             .background(alignment: .top) {
                 let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
                 Group {
-                    if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health ?? .onTrack) }
+                    if !backdrop { Color.clear }
+                    else if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health ?? .onTrack) }
                 }
                     .frame(height: mask.solid + mask.fade)
                     .mask(alignment: .top) {
@@ -135,6 +139,6 @@ struct BannerScreen<Header: View, Content: View>: View {
                     .animation(.smooth(duration: 0.45), value: fade)
             }
         }
-        .background(Theme.background)
+        .background(backdrop ? Theme.background : .clear)
     }
 }

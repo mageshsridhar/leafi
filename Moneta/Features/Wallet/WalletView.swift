@@ -4,6 +4,10 @@ import SwiftUI
 struct WalletView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    /// The Wallet is on screen (its tab is showing), so the nature scene may animate.
+    @State private var onScreen = false
     @State private var filter: WalletFilter = .all
     @ScaledMetric(relativeTo: .subheadline) private var stripHeight = WalletModel.baseOffset
     /// Measured top and width of the card stack, in BannerScreen's space.
@@ -68,7 +72,7 @@ struct WalletView: View {
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
-                         glowHidden: screenAway) {
+                         glowHidden: screenAway, backdrop: !showsNature) {
                 if !collapsed {
                     header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
                         .transition(.move(edge: .top).combined(with: .opacity))
@@ -111,6 +115,17 @@ struct WalletView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
+            // Light mode: the animated nature scene behind everything. It fades away while a card
+            // is open, leaving the plain page colour the card page sits on.
+            .background {
+                if showsNature {
+                    ZStack {
+                        Theme.background.ignoresSafeArea()
+                        NatureHeroBackground(animated: onScreen && scenePhase == .active && !reduceMotion && !screenAway)
+                            .opacity(screenAway ? 0 : 1)
+                    }
+                }
+            }
             // The finger moves the held card, not the page.
             .scrollDisabled(drag != nil)
             .sensoryFeedback(.impact(weight: .medium), trigger: drag?.id) { _, new in new != nil }
@@ -166,7 +181,12 @@ struct WalletView: View {
             DispatchQueue.main.async { withAnimation(reduceMotion ? WalletHero.crossfade : WalletHero.flight) { collapsed = true } }
         }
         .onDisappear { if isSearchTab { collapsed = false } }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
+
+    /// The nature scene is a light-mode design; dark mode keeps the glow.
+    private var showsNature: Bool { colorScheme == .light }
 
     /// How far the rest of the Wallet travels while a card is open: a full screen, so it leaves the
     /// frame. Nothing moves with Reduce Motion.
