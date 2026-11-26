@@ -53,7 +53,7 @@ enum WalletHero {
     // Opening a card, and closing it in reverse: the other cards tuck in behind it and fade
     // out, the card flies, then the details come in. Springs throughout.
     static let tuck = Animation.spring(duration: 0.35, bounce: 0.2)
-    static let fade = Animation.spring(duration: 0.2)
+    static let fade = Animation.spring(duration: 0.15)
     static let flight = Animation.spring(duration: 0.5, bounce: 0.15)
     static let details = Animation.spring(duration: 0.3, bounce: 0.1)
 }
