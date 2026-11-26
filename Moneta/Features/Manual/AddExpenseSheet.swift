@@ -42,6 +42,8 @@ struct AddExpenseSheet: View {
                         try? app.ledger.addManualTransaction(cardID: cardID, amount: amount, merchant: merchant, category: category,
                                                               date: LocalDate(date, calendar: .current))
                         app.didEdit()
+                        // Felt as the sheet goes, so it confirms the save rather than the dismissal.
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
                         dismiss()
                     }
                     .disabled(!ManualForm.canSaveExpense(amountText: amountText, merchant: merchant, cardID: cardID))

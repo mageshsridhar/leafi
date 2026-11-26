@@ -2,11 +2,13 @@ import SwiftUI
 
 /// One card: this month's spending, category split and its transactions (CD-1, CD-2).
 struct CardDetailView: View {
-    /// Presented as a layer over the Wallet. The Wallet flies a copy of the card in and out;
-    /// this page only says where its card sits and shows it once the copy has landed.
+    /// Presented as a layer over the Wallet. The Wallet flies a copy of the card in and out and
+    /// times everything; this page says where its card sits and follows along.
     struct Hero {
         /// False while the Wallet's copy is flying, so only one card is ever drawn.
         let cardShown: Bool
+        /// The summary, list and buttons; they come in while the card is still flying.
+        let contentShown: Bool
         /// The card's frame on screen (global), the flight's destination and the start of the way back.
         let onCardFrame: (CGRect) -> Void
         let onClose: () -> Void
@@ -17,8 +19,9 @@ struct CardDetailView: View {
     let cardID: String
     var hero: Hero?
     @State private var showingColor = false
-    /// The summary and list slide in after the card lands, and out before it flies back.
-    @State private var contentShown = false
+    /// How far the page is being swiped back from the left edge.
+    @State private var swipe: CGFloat = 0
+    private var contentShown: Bool { hero?.contentShown ?? true }
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -35,7 +38,7 @@ struct CardDetailView: View {
                     } else {
                         cardFace
                     }
-                    if hero == nil || contentShown {
+                    if contentShown {
                         VStack(alignment: .leading, spacing: 0) {
                             summary(model, month: today.monthKey).padding(.top, 12)
                             ForEach(model.dayGroups) { group in
@@ -58,6 +61,22 @@ struct CardDetailView: View {
             .overlay(alignment: .top) {
                 if hero != nil { heroBar(card).opacity(contentShown ? 1 : 0) }
             }
+            // Swiping from the left edge drags the page with the finger; let go far enough (or fast
+            // enough) and the card flies home from wherever it is, otherwise the page springs back.
+            .offset(x: swipe)
+            .scaleEffect(1 - min(swipe, 400) / 4000, anchor: .trailing)
+            .overlay(alignment: .leading) {
+                if hero != nil, contentShown {
+                    Color.clear.frame(width: 24).contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                            .onChanged { swipe = max(0, $0.translation.width) }
+                            .onEnded { value in
+                                if value.translation.width > 120 || value.predictedEndTranslation.width > 300 { close() }
+                                else { withAnimation(WalletHero.flight) { swipe = 0 } }
+                            })
+                        .accessibilityHidden(true)
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if hero == nil {
@@ -66,11 +85,6 @@ struct CardDetailView: View {
                     }
                     Button { showingColor = true } label: { Image(systemName: "ellipsis") }.accessibilityLabel("Card options")
                 }
-            }
-            // Mirrors closing: the card lands first, then the summary and list come in.
-            // `initial`: with Reduce Motion the card is shown from the start (no flight to wait for).
-            .onChange(of: hero?.cardShown ?? false, initial: true) { _, shown in
-                if shown { withAnimation(WalletHero.details) { contentShown = true } }
             }
             .sheet(isPresented: $showingColor) {
                 CardColorSheet(card: card, bankColor: bankItem(card)?.primaryColorHex, onRemoved: { close() }).presentationDetents([.medium, .large])
@@ -99,10 +113,10 @@ struct CardDetailView: View {
         .padding(.horizontal, Theme.gutter - 2)
     }
 
-    /// Content fades first, then the card flies back to the stack.
+    /// The Wallet fades the details while the card flies back, in one motion.
     private func close() {
         guard let hero else { dismiss(); return }
-        withAnimation(WalletHero.details) { contentShown = false } completion: { hero.onClose() }
+        hero.onClose()
     }
 
     /// PL-7: re-login through update mode, then sync.
