@@ -47,6 +47,11 @@ struct MonetaApp: App {
             try? SampleSeeder.seed(model.context, today: LocalDate(.now, calendar: .current))
             return model
         }
+        // `-EmptyData`: a blank in-memory store, to see the app before any card is added without
+        // touching the real one.
+        if ProcessInfo.processInfo.arguments.contains("-EmptyData") {
+            return try! AppModel(settings: settings, secrets: KeychainStore(), inMemory: true)
+        }
         #endif
         do {
             return try AppModel(settings: settings, secrets: KeychainStore())
