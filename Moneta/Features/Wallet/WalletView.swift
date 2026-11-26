@@ -29,6 +29,13 @@ struct WalletView: View {
     @State private var raisedCards: [RaisedCard] = []
     /// With Reduce Motion, the other cards fade out instead of moving.
     @State private var othersFaded = false
+    /// A card being reordered: held until it lifted, now following the finger.
+    @State private var drag: CardDrag?
+    /// How far the held card has moved; kept apart from `drag` so it follows the finger without
+    /// animation while the other cards spring into their new places.
+    @State private var dragDY: CGFloat = 0
+    /// Set as a drag ends, so the lift's own tap doesn't also open the card.
+    @State private var justReordered = false
     /// The card page's summary, list and buttons are showing.
     @State private var detailsShown = false
     @State private var searchHeaderHeight: CGFloat = 110
@@ -82,6 +89,10 @@ struct WalletView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
+            // The finger moves the held card, not the page.
+            .scrollDisabled(drag != nil)
+            .sensoryFeedback(.impact(weight: .medium), trigger: drag?.id) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: drag?.to)
             // One blur over the scroll view (screen-sized), not one per section: the list isn't
             // lazy, so blurring it directly would redraw every transaction off screen each frame.
             .blur(radius: screenAway && !reduceMotion ? 12 : 0)
@@ -140,7 +151,7 @@ struct WalletView: View {
     /// the card has landed. The page goes up (see-through) first, so its card slot is laid out by the
     /// time the flight starts a moment later.
     private func open(_ cardID: String) {
-        guard selectedCardID == nil, flight == nil else { return }
+        guard selectedCardID == nil, flight == nil, drag == nil, !justReordered else { return }
         selectedCardID = cardID
         if reduceMotion {
             // Nothing moves: the stack fades out as the page and its card fade in.
@@ -334,6 +345,9 @@ struct WalletView: View {
                 // leave the bottom with the transactions, so here they're hidden.
                 let behind = openIndex.map { index < $0 } ?? false
                 let raised = raisedCards.contains { $0.id == card.id }
+                // While reordering, the others take their places in the new order around the held card.
+                let held = drag?.id == card.id
+                let slot = drag.map { slotWhileDragging(card.id, $0, ids: w.cards.map(\.id)) } ?? index
                 Button { open(card.id) } label: {
                     face(card, w)
                         // Swapped at once for the flying copy, drawn in the same spot.
@@ -343,10 +357,75 @@ struct WalletView: View {
                 .buttonStyle(CardPressStyle())
                 .opacity(raised || (othersFaded && openIndex != nil && index != openIndex) ? 0 : 1)
                 .offset(y: behind && screenAway ? -drift : 0)
-                .offset(y: CGFloat(index) * offset)
+                .scaleEffect(held ? 1.03 : 1)
+                .offset(y: held ? CGFloat(index) * offset + dragDY : CGFloat(slot) * offset)
+                .zIndex(held ? 100 : Double(slot))
+                .simultaneousGesture(reorder(card.id, index: index, step: offset, count: w.cards.count),
+                                     including: selectedCardID == nil ? .all : .none)
+                .accessibilityAction(named: "Move up") { move(card.id, by: -1, in: w.cards) }
+                .accessibilityAction(named: "Move down") { move(card.id, by: 1, in: w.cards) }
             }
         }
         .frame(height: WalletModel.stackHeight(cardCount: w.cards.count, base: stripHeight, cardHeight: cardHeight), alignment: .top)
+    }
+
+    // MARK: Reordering
+
+    /// Hold a card until it lifts, then drag it up or down the stack; the others slide to make room.
+    private func reorder(_ cardID: String, index: Int, step: CGFloat, count: Int) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                guard case .second(true, let moved) = value, step > 0 else { return }
+                if drag == nil {
+                    dragDY = 0
+                    withAnimation(WalletHero.lift) { drag = CardDrag(id: cardID, from: index, to: index) }
+                }
+                let dy = moved?.translation.height ?? 0
+                var still = Transaction(); still.disablesAnimations = true
+                withTransaction(still) { dragDY = dy }
+                let to = min(max(Int(((CGFloat(index) * step + dy) / step).rounded()), 0), count - 1)
+                if to != drag?.to { withAnimation(WalletHero.shuffle) { drag?.to = to } }
+            }
+            .onEnded { _ in drop() }
+    }
+
+    /// Where a card sits while another is held: the stack in the new order the drag proposes.
+    private func slotWhileDragging(_ cardID: String, _ drag: CardDrag, ids: [String]) -> Int {
+        var order = ids
+        order.removeAll { $0 == drag.id }
+        order.insert(drag.id, at: min(drag.to, order.count))
+        return order.firstIndex(of: cardID) ?? 0
+    }
+
+    /// Saves the new order and lets the held card settle into its slot.
+    private func drop() {
+        guard let drag else { return }
+        justReordered = true
+        withAnimation(WalletHero.settle) {
+            if drag.to != drag.from {
+                var ids = makeModel().cards.map(\.id)
+                ids.removeAll { $0 == drag.id }
+                ids.insert(drag.id, at: min(drag.to, ids.count))
+                try? app.ledger.setCardOrder(ids)
+                app.didEdit()
+            }
+            self.drag = nil
+            dragDY = 0
+        }
+        // The press that ends a drag also finishes the card's button tap; ignore that one.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { justReordered = false }
+    }
+
+    /// VoiceOver's way to reorder: move a card one place toward the back (-1) or front (+1).
+    private func move(_ cardID: String, by delta: Int, in cards: [Card]) {
+        var ids = cards.map(\.id)
+        guard let i = ids.firstIndex(of: cardID), ids.indices.contains(i + delta) else { return }
+        ids.swapAt(i, i + delta)
+        withAnimation(WalletHero.settle) {
+            try? app.ledger.setCardOrder(ids)
+            app.didEdit()
+        }
     }
 
     private func logo(for card: Card) -> Data? {
@@ -481,6 +560,13 @@ private struct FlyingCard: View {
             withAnimation(WalletHero.flight, completionCriteria: .removed) { arrived = true } completion: { flight.onLanded() }
         }
     }
+}
+
+/// A card being reordered: where it started and the slot it would drop into now.
+struct CardDrag: Equatable {
+    let id: String
+    let from: Int
+    var to: Int
 }
 
 /// A stack card that lies on top of the open card, and its place on screen.

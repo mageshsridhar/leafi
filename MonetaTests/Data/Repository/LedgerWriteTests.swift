@@ -57,6 +57,16 @@ struct LedgerWriteTests {
         #expect(try ledger.cards().first?.name == "Card")
     }
 
+    @Test func savesANewCardOrder() throws {
+        context.insert(AccountRecord(accountID: "acc2", itemID: "item", name: "Other", mask: "2", type: "credit"))
+        let manual = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#000000")
+        #expect(try ledger.cards().map(\.id) == ["acc", manual, "acc2"])   // same order, so by name
+        try ledger.setCardOrder(["acc2", "acc", manual])
+        #expect(try ledger.cards().map(\.id) == ["acc2", "acc", manual])
+        try ledger.setCardOrder([manual, "acc2", "acc"])
+        #expect(try ledger.cards().map(\.id) == [manual, "acc2", "acc"])
+    }
+
     @Test func createsAndUpdatesABudgetFromAMonth() throws {
         try ledger.createBudget(.foodAndDrink, amount: 500, mode: .rollOverAll, startingIn: MonthKey(year: 2026, month: 6))
         try ledger.updateBudget(.foodAndDrink, amount: 300, from: nov)
