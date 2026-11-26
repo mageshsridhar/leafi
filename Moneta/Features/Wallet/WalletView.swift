@@ -121,7 +121,9 @@ struct WalletView: View {
         selectedCardID = cardID
         liftedCardID = cardID
         withAnimation(WalletHero.tuck) { focusedCardID = cardID } completion: {
-            withAnimation(WalletHero.fade) { othersFaded = true } completion: { fly(cardID) }
+            // They sit exactly behind the card now, so hiding them at once looks the same as a fade, minus the wait.
+            othersFaded = true
+            fly(cardID)
         }
     }
 
@@ -152,9 +154,8 @@ struct WalletView: View {
         flight = CardFlight(cardID: cardID, from: from, to: to) {
             flight = nil
             hiddenCardID = nil
-            withAnimation(WalletHero.fade) { othersFaded = false } completion: {
-                withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
-            }
+            othersFaded = false   // behind the card, so no fade is needed
+            withAnimation(WalletHero.tuck) { focusedCardID = nil } completion: { liftedCardID = nil }
         }
         withAnimation(WalletHero.flight) { backdropShown = false }
     }
