@@ -90,7 +90,9 @@ final class AppModel {
         let transactions = await engine.syncTransactions()
         let recurring = await engine.syncRecurring(force: forceRecurring)
         let failures = transactions.failures + recurring.failures
-        syncMessage = failures.isEmpty ? nil : Self.syncFailureMessage(count: failures.count)
+        // Transactions and recurring each report a failing bank, so count banks, not reports.
+        let banks = Set(failures.map(\.itemID)).count
+        syncMessage = banks == 0 ? nil : Self.syncFailureMessage(count: banks)
         lastSynced = .now
     }
 
