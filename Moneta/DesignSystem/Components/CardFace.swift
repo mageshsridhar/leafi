@@ -11,6 +11,8 @@ struct CardFace: View {
     /// Real payment cards are 85.60 × 53.98 mm (ISO/IEC 7810 ID-1), a 1.586:1 ratio.
     static let aspectRatio: CGFloat = 1.586
     static func height(forWidth width: CGFloat) -> CGFloat { width / aspectRatio }
+    /// Real cards have 3.18 mm corners on an 85.60 mm width, so the radius scales with the card.
+    static func cornerRadius(forWidth width: CGFloat) -> CGFloat { width * 3.18 / 85.60 }
 
     private var style: CardStyle { CardStyle(hex: card.colorHex) }
 
@@ -57,9 +59,9 @@ struct CardFace: View {
         .padding(18)
         .frame(maxWidth: .infinity)
         .aspectRatio(Self.aspectRatio, contentMode: .fit)
-        .background(style.fill, in: RoundedRectangle(cornerRadius: 18))
+        .background(style.fill, in: CardShape())
         .overlay {
-            if style.needsOutline { RoundedRectangle(cornerRadius: 18).strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }
+            if style.needsOutline { CardShape().strokeBorder(.black.opacity(0.14), lineWidth: 0.5) }
         }
         .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
         .accessibilityElement(children: .combine)
@@ -84,5 +86,27 @@ struct BankLogo: View {
         .frame(width: 26, height: 26)
         .foregroundStyle(style.logoForeground)
         .background(style.logoBackground, in: RoundedRectangle(cornerRadius: 7))
+    }
+}
+
+/// A card's outline, rounded like a real card at whatever size it's drawn. `outset` is for an
+/// outline drawn that far outside a card (the empty Wallet's dashed slot): its corners stay
+/// concentric with the card's.
+struct CardShape: InsettableShape {
+    var outset: CGFloat = 0
+    private var insetAmount: CGFloat = 0
+
+    init(outset: CGFloat = 0) { self.outset = outset }
+
+    func path(in rect: CGRect) -> Path {
+        let radius = CardFace.cornerRadius(forWidth: rect.width - outset * 2) + outset - insetAmount
+        return RoundedRectangle(cornerRadius: max(radius, 0), style: .continuous)
+            .path(in: rect.insetBy(dx: insetAmount, dy: insetAmount))
+    }
+
+    func inset(by amount: CGFloat) -> CardShape {
+        var shape = self
+        shape.insetAmount += amount
+        return shape
     }
 }
