@@ -44,6 +44,8 @@ struct WalletView: View {
     @State private var justReordered = false
     /// The card page's summary, list and buttons are showing.
     @State private var detailsShown = false
+    /// The card page's details are leaving the screen with the card on its way home.
+    @State private var detailsLeaving = false
     @State private var searchHeaderHeight: CGFloat = 110
     @Namespace private var hero
     @State private var addingExpense = false
@@ -120,7 +122,7 @@ struct WalletView: View {
             }
             .overlay {
                 if let id = selectedCardID {
-                    CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id, contentShown: detailsShown,
+                    CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id, contentShown: detailsShown, leaving: detailsLeaving,
                                                            onCardFrame: { frames.detailCard = $0 },
                                                            onClose: { close(id) }))
                 }
@@ -199,15 +201,17 @@ struct WalletView: View {
             hiddenCardID = nil
             selectedCardID = nil
             raisedCards = []   // the stack's own cards sit exactly where these copies stopped
+            detailsShown = false
+            detailsLeaving = false
         }
-        withAnimation(WalletHero.details) { detailsShown = false }
-        withAnimation(WalletHero.flight) { screenAway = false }
+        // The page's details leave for the edges as the Wallet's come back from them.
+        withAnimation(WalletHero.flight) { screenAway = false; detailsLeaving = true }
     }
 
     /// If a frame was never measured, skip the animation rather than strand a half-open card.
     private func reset() {
         selectedCardID = nil; landedCardID = nil; hiddenCardID = nil; flight = nil
-        screenAway = false; othersFaded = false; detailsShown = false; raisedCards = []
+        screenAway = false; othersFaded = false; detailsShown = false; detailsLeaving = false; raisedCards = []
     }
 
     /// The cards drawn over this one in the stack, with their places on screen.
