@@ -40,6 +40,8 @@ struct WalletView: View {
     /// Where each dips to: behind the front card, or, for a card becoming the front card itself,
     /// just past the held card's bottom edge, so it can come back up over it without a pop.
     @State private var dipping: [String: CGFloat] = [:]
+    /// Bumped by the nav bar's options button to open the card page's options.
+    @State private var cardOptionsRequest = 0
     /// Set as a drag ends, so the lift's own tap doesn't also open the card.
     @State private var justReordered = false
     /// The card page's summary, list and buttons are showing.
@@ -122,7 +124,7 @@ struct WalletView: View {
             }
             .overlay {
                 if let id = selectedCardID {
-                    CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id, contentShown: detailsShown, leaving: detailsLeaving,
+                    CardDetailView(cardID: id, hero: .init(cardShown: landedCardID == id, contentShown: detailsShown, leaving: detailsLeaving, optionsRequest: cardOptionsRequest,
                                                            onCardFrame: { frames.detailCard = $0 },
                                                            onClose: { close(id) }))
                 }
@@ -139,6 +141,7 @@ struct WalletView: View {
                         .blur(radius: screenAway && !reduceMotion ? 12 : 0)
                 }
             }
+            .overlay(alignment: .top) { navBar }
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingCard) { AddManualCardSheet() }
@@ -283,41 +286,87 @@ struct WalletView: View {
 
     private func header(_ w: WalletModel) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            titleRow(font: .largeTitle.bold()).padding(.top, 8)
+            titleRow(font: .largeTitle.bold())
             WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
         }
     }
 
+    /// Just the title. The buttons live in `navBar`, which stays put while the title moves.
     private func titleRow(font: Font) -> some View {
-        HStack {
-            Text(AppInfo.displayName).font(font)
-            Spacer()
-            HStack(spacing: 4) {   // 44 pt tap areas around 40 pt circles: 8 pt visible gaps
-                Button { withAnimation(searchAnimation) { isSearching = true } } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
-                        .opacity(isSearching ? 0 : 1)
-                        .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
-                        .background {
-                            if reduceMotion { Circle().fill(Theme.surface) }
-                            else if !isSearching { Circle().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: hero) }
-                        }
-                        .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Search")
-                Menu {
-                    Button("Link a bank account", systemImage: "building.columns", action: onAddAccount)
-                    Button("Add a manual card", systemImage: "creditcard") { addingCard = true }
-                    Button("Add an expense", systemImage: "square.and.pencil") { addingExpense = true }
-                } label: {
-                    BannerButtonLabel(systemImage: "plus", onLight: true)
-                }
-                .accessibilityLabel("Add")
+        Text(AppInfo.displayName).font(font)
+            .frame(maxWidth: .infinity, minHeight: BannerButton.hitSize, alignment: .leading)
+    }
+
+    /// The buttons at the top, fixed in place over the Wallet and the card page. Opening a card,
+    /// search melts into the add button, which turns into the card's options button, and a back
+    /// button appears; only the title and the content move. Closing runs it in reverse.
+    private var navBar: some View {
+        let onCard = screenAway && selectedCardID != nil
+        return HStack(spacing: 0) {
+            if onCard {
+                Button { if let id = selectedCardID { close(id) } } label: { BannerButtonLabel(systemImage: "chevron.left", onLight: true) }
+                    .accessibilityLabel("Back")
+                    .transition(.opacity.combined(with: .scale(scale: 0.9)))
             }
+            Spacer()
+            ZStack {
+                if reduceMotion {
+                    HStack(spacing: 4) {
+                        Circle().fill(Theme.surface).frame(width: BannerButton.visualSize).frame(width: BannerButton.hitSize).opacity(onCard ? 0 : 1)
+                        Circle().fill(Theme.surface).frame(width: BannerButton.visualSize).frame(width: BannerButton.hitSize)
+                    }
+                } else {
+                    LiquidPair(merge: onCard ? 1 : 0).allowsHitTesting(false)
+                }
+                HStack(spacing: 4) {
+                    Button { withAnimation(searchAnimation) { isSearching = true } } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)   // fixed-size circle
+                            .frame(width: BannerButton.visualSize, height: BannerButton.visualSize)
+                            // The search field grows out of this circle (drawn by LiquidPair too).
+                            .background { if !isSearching && !reduceMotion { Circle().fill(Theme.surface).matchedGeometryEffect(id: WalletHero.searchID, in: hero) } }
+                            .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Search")
+                    // It rides into the other button and fades as the two melt together.
+                    .offset(x: onCard && !reduceMotion ? BannerButton.hitSize + 4 : 0)
+                    .scaleEffect(onCard ? 0.6 : 1)
+                    .opacity(onCard ? 0 : 1)
+                    .allowsHitTesting(!onCard)
+                    ZStack {
+                        if onCard {
+                            Button { cardOptionsRequest += 1 } label: { navGlyph("ellipsis") }
+                                .accessibilityLabel("Card options")
+                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        } else {
+                            Menu {
+                                Button("Link a bank account", systemImage: "building.columns", action: onAddAccount)
+                                Button("Add a manual card", systemImage: "creditcard") { addingCard = true }
+                                Button("Add an expense", systemImage: "square.and.pencil") { addingExpense = true }
+                            } label: { navGlyph("plus") }
+                            .accessibilityLabel("Add")
+                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        }
+                    }
+                }
+            }
+            .fixedSize()
             .padding(.trailing, -2)
         }
+        .padding(.leading, onCard ? -2 : 0)
+        .padding(.horizontal, Theme.gutter)
+        .opacity(isSearching ? 0 : 1)
+    }
+
+    /// A button's glyph over the circle LiquidPair draws behind it.
+    private func navGlyph(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: BannerButton.hitSize, height: BannerButton.hitSize)
+            .contentShape(Rectangle())
     }
 
     /// Compact title, one-line summary and filter pills, pinned once the pills scroll up to it.
@@ -643,5 +692,36 @@ private extension View {
     /// over the whole scroll view). With Reduce Motion it fades in place instead.
     func away(_ away: Bool, drift: CGFloat, fades: Bool) -> some View {
         offset(y: away ? drift : 0).opacity(away && fades ? 0 : 1)
+    }
+}
+
+/// The search and add buttons' circles, drawn as liquid: as `merge` goes from 0 to 1 the search
+/// circle slides into the add circle and the two melt into one (blur, then a hard alpha cut, the
+/// classic metaball trick). Animatable, so the melt is redrawn on every frame of the spring.
+private struct LiquidPair: View, Animatable {
+    var merge: CGFloat
+    nonisolated var animatableData: CGFloat {
+        get { merge }
+        set { merge = newValue }
+    }
+
+    var body: some View {
+        let hit = BannerButton.hitSize, radius = BannerButton.visualSize / 2, spacing: CGFloat = 4, bleed: CGFloat = 12
+        Canvas { context, size in
+            context.addFilter(.alphaThreshold(min: 0.5, color: Theme.surface))
+            context.addFilter(.blur(radius: 5))
+            context.drawLayer { layer in
+                let y = size.height / 2
+                let right = CGPoint(x: size.width - bleed - hit / 2, y: y)
+                let leftStart = bleed + hit / 2
+                let left = CGPoint(x: leftStart + (right.x - leftStart) * merge, y: y)
+                let leftRadius = radius * (1 - 0.3 * merge)
+                layer.fill(Path(ellipseIn: CGRect(x: left.x - leftRadius, y: y - leftRadius, width: leftRadius * 2, height: leftRadius * 2)), with: .color(.black))
+                layer.fill(Path(ellipseIn: CGRect(x: right.x - radius, y: y - radius, width: radius * 2, height: radius * 2)), with: .color(.black))
+            }
+        }
+        .frame(width: hit * 2 + spacing + bleed * 2, height: hit + bleed * 2)
+        .padding(-bleed)
+        .accessibilityHidden(true)
     }
 }
