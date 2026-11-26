@@ -708,9 +708,8 @@ private struct LiquidPair: View, Animatable {
     var body: some View {
         let hit = BannerButton.hitSize, radius = BannerButton.visualSize / 2, spacing: CGFloat = 4, bleed: CGFloat = 12
         Canvas { context, size in
-            // Blur first, then cut at half alpha: the cut must come last or the edge stays soft.
-            context.addFilter(.blur(radius: 5))
             context.addFilter(.alphaThreshold(min: 0.5, color: Theme.surface))
+            context.addFilter(.blur(radius: 5))
             context.drawLayer { layer in
                 let y = size.height / 2
                 let right = CGPoint(x: size.width - bleed - hit / 2, y: y)
