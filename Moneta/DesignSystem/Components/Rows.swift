@@ -4,29 +4,53 @@ import SwiftUI
 struct TransactionRow: View {
     let transaction: CardTransaction
     let card: Card?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            MerchantLogo(name: transaction.merchantName, logoURL: transaction.logoURL,
-                         category: transaction.category, size: 42, cardColorHex: card?.colorHex)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(transaction.merchantName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(detail).font(.footnote).foregroundStyle(Theme.secondaryText).lineLimit(1)
-                Text(TransactionDateLine.text(date: transaction.date, time: transaction.time))
-                    .font(.caption).foregroundStyle(Theme.secondaryText).monospacedDigit()
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                Text(MoneyFormat.transaction(transaction.amount))
-                    .font(.subheadline.weight(.medium)).monospacedDigit()
-                    .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
-                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondaryText.opacity(0.6))
-                    .accessibilityHidden(true)
+        Group {
+            if typeSize.isAccessibilitySize {
+                // At accessibility sizes there's no room beside the logo: stack everything, let the
+                // text wrap and keep the amount whole on its own line.
+                VStack(alignment: .leading, spacing: 6) {
+                    logo
+                    VStack(alignment: .leading, spacing: 3) { lines }
+                    amount
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 12) {
+                    logo
+                    VStack(alignment: .leading, spacing: 3) { lines }.lineLimit(1)
+                    Spacer(minLength: 8)
+                    amount
+                }
             }
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var logo: some View {
+        MerchantLogo(name: transaction.merchantName, logoURL: transaction.logoURL,
+                     category: transaction.category, size: 42, cardColorHex: card?.colorHex)
+    }
+
+    @ViewBuilder private var lines: some View {
+        Text(transaction.merchantName).font(.subheadline.weight(.semibold))
+        Text(detail).font(.footnote).foregroundStyle(Theme.secondaryText)
+        Text(TransactionDateLine.text(date: transaction.date, time: transaction.time))
+            .font(.caption).foregroundStyle(Theme.secondaryText).monospacedDigit()
+    }
+
+    private var amount: some View {
+        HStack(spacing: 6) {
+            Text(MoneyFormat.transaction(transaction.amount))
+                .font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).fixedSize()
+                .foregroundStyle(transaction.amount < 0 ? Theme.positive : .primary)
+            Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Theme.secondaryText.opacity(0.6))
+                .accessibilityHidden(true)
+        }
     }
 
     private var detail: String {
