@@ -199,7 +199,8 @@ final class NatureLayerView: UIView {
         }
     }
 
-    /// Night (starry): a pale crescent moon with a soft glow, behind the branch.
+    /// Night (starry): a pale crescent moon with a soft glow, low on the left in the open sky under
+    /// the branch and just above the summary (still behind the leaves, if one sways across it).
     private func addMoon(_ layout: NatureLayout) {
         let radius: CGFloat = 15
         let disc = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
@@ -211,7 +212,7 @@ final class NatureLayerView: UIView {
         moon.shadowRadius = 10
         moon.shadowOpacity = 0.7
         moon.shadowOffset = .zero
-        moon.position = CGPoint(x: layout.size.width * 0.1, y: layout.safeTop + 24)
+        moon.position = CGPoint(x: 30, y: layout.safeTop + NatureLayout.contentInset - 34)
         scene.addSublayer(moon)
     }
 
