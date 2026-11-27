@@ -4,7 +4,6 @@ import SwiftUI
 struct WalletView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     /// The Wallet is on screen (its tab is showing), so the nature scene may animate.
     @State private var onScreen = false
@@ -76,7 +75,7 @@ struct WalletView: View {
         let loading = app.isFirstLoad && wallet.cards.isEmpty
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
-                         glowHidden: screenAway, backdrop: !showsNature,
+                         glowHidden: screenAway, backdrop: false,
                          onScroll: { [scroll] in scroll.offset = $0 }) {
                 if !collapsed {
                     header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
@@ -121,17 +120,15 @@ struct WalletView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
-            // Light mode: the animated nature scene behind everything. It fades away while a card
-            // is open, leaving the plain page colour the card page sits on.
+            // The animated nature scene behind everything (day or night, with the system's mode). It
+            // fades away while a card is open, leaving the plain page colour the card page sits on.
             .background {
-                if showsNature {
-                    ZStack {
-                        Theme.background.ignoresSafeArea()
-                        NatureBackdrop(scroll: scroll,
-                                       animated: onScreen && scenePhase == .active && !reduceMotion && !screenAway,
-                                       hasStack: !collapsed && !wallet.cards.isEmpty)
-                            .opacity(screenAway ? 0 : 1)
-                    }
+                ZStack {
+                    Theme.background.ignoresSafeArea()
+                    NatureBackdrop(scroll: scroll,
+                                   animated: onScreen && scenePhase == .active && !reduceMotion && !screenAway,
+                                   hasStack: !collapsed && !wallet.cards.isEmpty)
+                        .opacity(screenAway ? 0 : 1)
                 }
             }
             // The finger moves the held card, not the page.
@@ -193,8 +190,6 @@ struct WalletView: View {
         .onDisappear { onScreen = false }
     }
 
-    /// The nature scene is a light-mode design; dark mode keeps the glow.
-    private var showsNature: Bool { colorScheme == .light }
 
     /// How far the rest of the Wallet travels while a card is open: a full screen, so it leaves the
     /// frame. Nothing moves with Reduce Motion.
@@ -295,7 +290,7 @@ struct WalletView: View {
         // right for the add button, which floats there.
         VStack(alignment: .leading, spacing: 0) {
             // With the nature scene, everything starts lower to give its branch room.
-            Color.clear.frame(height: showsNature ? NatureLayout.contentInset : 0)
+            Color.clear.frame(height: NatureLayout.contentInset)
             // Nothing to sum before any card is added; the row still holds the add button's place.
             if showsSummary {
                 WalletSummaryTile(spent: w.walletTotal, month: w.today.monthKey, totals: w.plans.isEmpty ? nil : w.budgetTotals)
@@ -346,7 +341,7 @@ struct WalletView: View {
         .padding(.horizontal, Theme.gutter)
         // Level with the (moved-down) summary and scrolling away with it; on a card page it stays at
         // the top as the card's options button, rising there with the flight.
-        .modifier(RidesWithScroll(scroll: scroll, inset: showsNature && !onCard ? NatureLayout.contentInset : 0, follows: !onCard))
+        .modifier(RidesWithScroll(scroll: scroll, inset: onCard ? 0 : NatureLayout.contentInset, follows: !onCard))
     }
 
     /// A nav button's glyph, sized to the 44 pt glass circle around it.
@@ -378,7 +373,6 @@ struct WalletView: View {
         // fading out, so the filters sit inside it rather than on a hard-edged bar.
         .background {
             Rectangle().fill(.ultraThinMaterial)
-                .overlay { if !showsNature { AmbientGlow(health: w.health).opacity(0.7) } }
                 .mask {
                     VStack(spacing: 0) {
                         Rectangle()
@@ -695,6 +689,7 @@ final class WalletScroll {
 /// The nature scene, held still and blurred as the Wallet scrolls up (like the system's blur under
 /// the status bar), and clear and moving again back at the top.
 private struct NatureBackdrop: View {
+    @Environment(\.colorScheme) private var colorScheme
     let scroll: WalletScroll
     let animated: Bool
     let hasStack: Bool
@@ -704,8 +699,9 @@ private struct NatureBackdrop: View {
         let frost = min(1, max(0, scroll.offset) / 120)
         NatureHeroBackground(animated: animated && !scrolled, fallFloor: hasStack ? scroll.stackTop : nil)
             .blur(radius: 14 * frost)
-            // Frosted, like the system's blur: lighter as well as softer, so text over it stays easy to read.
-            .overlay { Color.white.opacity(0.35 * frost).ignoresSafeArea() }
+            // Frosted, like the system's blur: washed toward the page colour as well as softer, so
+            // text over it stays easy to read (lighter by day, darker at night).
+            .overlay { (colorScheme == .dark ? Color.black : Color.white).opacity(0.35 * frost).ignoresSafeArea() }
     }
 }
 

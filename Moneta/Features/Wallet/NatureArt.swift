@@ -45,41 +45,77 @@ struct NatureLayout {
     var cloudSquash: CGFloat { 0.55 }
 }
 
+// MARK: - Themes
+
+/// The scene's colours: a daytime one for Light mode and a starry night one for Dark mode. Leaves are
+/// darkest to lightest; every leaf colour clears 3:1 against the top and middle of its own sky
+/// (tested), so leaves never melt into it.
+struct NatureTheme: Equatable, Hashable {
+    let name: String
+    /// Sky gradient stops at 0, 0.42 and 1 (the last meets the page colour).
+    let sky: [String]
+    let leaves: [String]
+    let wood: [String]
+    /// Cloud colour and its opacity at the cloud's top and middle (it fades to nothing at the bottom).
+    let cloud: String
+    let cloudOpacity: (top: Double, middle: Double)
+    let showsClouds: Bool
+    let showsStars: Bool
+    let showsMoon: Bool
+
+    var leafColors: [Color] { leaves.map { Color(hex: $0) } }
+
+    static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+    func hash(into hasher: inout Hasher) { hasher.combine(name) }
+
+    static let day = NatureTheme(
+        name: "day",
+        sky: ["#8ECBFF", "#D8EDFF", "#F6F9FF"],
+        leaves: ["#0A2A5E", "#103A7C", "#164A98", "#1C5AB0", "#2268C2"],
+        wood: ["#44334F", "#342A49", "#57405A"],
+        cloud: "#FFFFFF", cloudOpacity: (0.9, 0.6), showsClouds: true, showsStars: false, showsMoon: false)
+
+    /// Night: a near-black sky with twinkling stars and a crescent moon behind the branch, moonlit
+    /// blue leaves and a lighter branch; no clouds.
+    static let night = NatureTheme(
+        name: "night",
+        sky: ["#060D22", "#0A1430", "#000000"],
+        leaves: ["#3D73C2", "#4F86D4", "#679BE2", "#86B3EE", "#A8CBF6"],
+        wood: ["#7A6B92", "#6A5D84", "#8A7AA0"],
+        cloud: "#8FA6D6", cloudOpacity: (0, 0), showsClouds: false, showsStars: true, showsMoon: true)
+
+    static func current(_ scheme: ColorScheme) -> NatureTheme { scheme == .dark ? night : day }
+}
+
 // MARK: - Sky
 
-/// 01-sky-gradient: sky blue at the top, near white by the bottom so the list stays easy to read.
+/// The sky: blue fading to near white by day, deep blue fading to black at night, so the list
+/// further down stays easy to read either way.
 struct SkyGradientView: View {
-    /// The darkest point of the sky, which the leaves are measured against.
-    static let topHex = "#8ECBFF"
+    let theme: NatureTheme
 
     var body: some View {
-        LinearGradient(stops: [
-            .init(color: Color(hex: Self.topHex), location: 0),
-            .init(color: Color(hex: "#D8EDFF"), location: 0.42),
-            .init(color: Color(hex: "#F6F9FF"), location: 1),
-        ], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: zip(theme.sky, [0, 0.42, 1]).map { .init(color: Color(hex: $0), location: $1) },
+                       startPoint: .top, endPoint: .bottom)
     }
 }
 
-/// Leaves are one of the five solid shapes in one of five blues.
+/// Leaves are one of the five solid shapes in one of the theme's five colours.
 enum LeafArt {
-    /// Darkest to lightest. Every one is at least 3:1 against the top of the sky (the lightest,
-    /// #2268C2, is 3.2:1), so leaves never melt into it.
-    static let paletteHex = ["#0A2A5E", "#103A7C", "#164A98", "#1C5AB0", "#2268C2"]
-    static let palette: [Color] = paletteHex.map { Color(hex: $0) }
-    /// The two darkest blues sit behind the wood, the rest in front.
+    /// The two darkest colours sit behind the wood, the rest in front.
     static func isBack(_ color: Int) -> Bool { color < 2 }
 
     /// Draws a leaf pointing up from its stem at the context's origin.
-    static func draw(_ leaf: NatureArt.Leaf, in context: GraphicsContext) {
+    static func draw(_ leaf: NatureArt.Leaf, in context: GraphicsContext, colors: [Color]) {
         var context = context
         let size = leaf.scale * NatureLayout.leafUnit * LeafShapes.scale[leaf.shape]
         context.scaleBy(x: size, y: size)
-        context.fill(LeafShapes.paths[leaf.shape], with: .color(palette[leaf.color]))
+        context.fill(LeafShapes.paths[leaf.shape], with: .color(colors[leaf.color]))
     }
 }
 
-/// Each cluster's leaves drawn once into two images (back and front), cached per display scale.
+/// Each cluster's leaves drawn once into two images (back and front), cached per theme and
+/// display scale.
 @MainActor
 enum ClusterImages {
     struct Pair {
@@ -87,24 +123,29 @@ enum ClusterImages {
         let front: CGImage?
     }
 
-    private static var cache: [CGFloat: [Pair]] = [:]
-    private static var looseCache: [CGFloat: [CGImage?]] = [:]
+    private struct Key: Hashable { let theme: NatureTheme; let scale: CGFloat }
+    private static var cache: [Key: [Pair]] = [:]
+    private static var looseCache: [Key: [CGImage?]] = [:]
 
-    static func images(scale: CGFloat) -> [Pair] {
-        if let cached = cache[scale] { return cached }
+    static func images(_ theme: NatureTheme, scale: CGFloat) -> [Pair] {
+        let key = Key(theme: theme, scale: scale)
+        if let cached = cache[key] { return cached }
+        let colors = theme.leafColors
         let pairs = NatureArt.clusters.indices.map { index in
-            Pair(back: render(ClusterLayer(cluster: index, front: false), scale: scale),
-                 front: render(ClusterLayer(cluster: index, front: true), scale: scale))
+            Pair(back: render(ClusterLayer(cluster: index, front: false, colors: colors), scale: scale),
+                 front: render(ClusterLayer(cluster: index, front: true, colors: colors), scale: scale))
         }
-        cache[scale] = pairs
+        cache[key] = pairs
         return pairs
     }
 
     /// Each loose leaf on its own, stem at the centre, pointing up (the layer turns it).
-    static func looseLeaves(scale: CGFloat) -> [CGImage?] {
-        if let cached = looseCache[scale] { return cached }
-        let images = NatureArt.looseLeaves.map { render(SingleLeaf(leaf: $0.leaf), scale: scale) }
-        looseCache[scale] = images
+    static func looseLeaves(_ theme: NatureTheme, scale: CGFloat) -> [CGImage?] {
+        let key = Key(theme: theme, scale: scale)
+        if let cached = looseCache[key] { return cached }
+        let colors = theme.leafColors
+        let images = NatureArt.looseLeaves.map { render(SingleLeaf(leaf: $0.leaf, colors: colors), scale: scale) }
+        looseCache[key] = images
         return images
     }
 
@@ -118,13 +159,14 @@ enum ClusterImages {
 /// One leaf, stem at the centre of a square just big enough for it.
 private struct SingleLeaf: View {
     let leaf: NatureArt.Leaf
+    let colors: [Color]
 
     var body: some View {
         let extent = SingleLeaf.extent
         Canvas { context, _ in
             var leafContext = context
             leafContext.translateBy(x: extent, y: extent)
-            LeafArt.draw(leaf, in: leafContext)
+            LeafArt.draw(leaf, in: leafContext, colors: colors)
         }
         .frame(width: extent * 2, height: extent * 2)
     }
@@ -136,6 +178,7 @@ private struct SingleLeaf: View {
 private struct ClusterLayer: View {
     let cluster: Int
     let front: Bool
+    let colors: [Color]
 
     var body: some View {
         let extent = NatureArt.clusterExtent(cluster)
@@ -144,7 +187,7 @@ private struct ClusterLayer: View {
                 var leafContext = context
                 leafContext.translateBy(x: extent + leaf.offset.width, y: extent + leaf.offset.height)
                 leafContext.rotate(by: .degrees(leaf.angle))
-                LeafArt.draw(leaf, in: leafContext)
+                LeafArt.draw(leaf, in: leafContext, colors: colors)
             }
         }
         .frame(width: extent * 2, height: extent * 2)
