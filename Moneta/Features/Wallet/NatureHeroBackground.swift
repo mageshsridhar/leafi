@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The Wallet's animated backdrop (light mode): a sky fading to near white, soft clouds, a leafy
-/// branch across the top, and now and then a leaf that comes loose and falls.
+/// The Wallet's animated backdrop: a sky, soft clouds, a leafy branch across the top, and now and
+/// then a leaf that comes loose and falls. Daytime colours in Light mode, a night look in Dark
+/// mode (see `NatureTheme`).
 ///
 /// Built from Core Animation layers rather than drawn every frame: the clouds, clusters and loose
 /// leaves get repeating animations once, and each falling leaf gets one keyframe animation shortly
@@ -14,16 +15,18 @@ struct NatureHeroBackground: View {
     var animated: Bool
     var fallFloor: CGFloat? = nil
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        let theme = NatureTheme.current(colorScheme)
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             let layout = NatureLayout(size: CGSize(width: proxy.size.width + insets.leading + insets.trailing,
                                                    height: proxy.size.height + insets.top + insets.bottom),
                                       safeTop: insets.top)
             ZStack(alignment: .topLeading) {
-                SkyGradientView()
-                NatureLayerScene(layout: layout, animated: animated, fallFloor: fallFloor, scale: displayScale)
+                SkyGradientView(theme: theme)
+                NatureLayerScene(layout: layout, theme: theme, animated: animated, fallFloor: fallFloor, scale: displayScale)
             }
             .ignoresSafeArea()
         }
@@ -34,6 +37,7 @@ struct NatureHeroBackground: View {
 
 private struct NatureLayerScene: UIViewRepresentable {
     let layout: NatureLayout
+    let theme: NatureTheme
     let animated: Bool
     let fallFloor: CGFloat?
     let scale: CGFloat
@@ -41,14 +45,15 @@ private struct NatureLayerScene: UIViewRepresentable {
     func makeUIView(context: Context) -> NatureLayerView { NatureLayerView() }
 
     func updateUIView(_ view: NatureLayerView, context: Context) {
-        view.update(layout: layout, animated: animated, floor: fallFloor, scale: scale)
+        view.update(layout: layout, theme: theme, animated: animated, floor: fallFloor, scale: scale)
     }
 }
 
 final class NatureLayerView: UIView {
     /// Everything hangs off this layer; pausing it (speed 0) freezes the whole scene in place.
     private let scene = CALayer()
-    private var built: (size: CGSize, safeTop: CGFloat, scale: CGFloat)?
+    private var built: (size: CGSize, safeTop: CGFloat, scale: CGFloat, theme: NatureTheme)?
+    private var theme = NatureTheme.day
     private var layout: NatureLayout?
     private var looseLayers: [CALayer] = []
     private var looseImages: [CGImage?] = []
@@ -78,11 +83,13 @@ final class NatureLayerView: UIView {
         CATransaction.commit()
     }
 
-    func update(layout: NatureLayout, animated: Bool, floor: CGFloat?, scale: CGFloat) {
+    func update(layout: NatureLayout, theme: NatureTheme, animated: Bool, floor: CGFloat?, scale: CGFloat) {
         self.floor = floor
-        if let built, built.size == layout.size, built.safeTop == layout.safeTop, built.scale == scale {
+        if let built, built.size == layout.size, built.safeTop == layout.safeTop, built.scale == scale, built.theme == theme {
             // Same scene.
         } else {
+            // Light/Dark switches rebuild it in the other colours; the scene's clock carries on.
+            self.theme = theme
             build(layout, scale: scale)
         }
         setRunning(animated)
@@ -120,7 +127,7 @@ final class NatureLayerView: UIView {
     // MARK: Building
 
     private func build(_ layout: NatureLayout, scale: CGFloat) {
-        built = (layout.size, layout.safeTop, scale)
+        built = (layout.size, layout.safeTop, scale, theme)
         self.layout = layout
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -129,8 +136,10 @@ final class NatureLayerView: UIView {
         nextFall = 0
         scene.frame = CGRect(origin: .zero, size: layout.size)
 
-        addClouds(layout)
-        let clusters = ClusterImages.images(scale: scale)
+        if theme.showsStars { addStars(layout) }
+        if theme.showsMoon { addMoon(layout) }
+        if theme.showsClouds { addClouds(layout) }
+        let clusters = ClusterImages.images(theme, scale: scale)
         addClusters(clusters, front: false, layout: layout, scale: scale)
         addWood(layout)
         addClusters(clusters, front: true, layout: layout, scale: scale)
@@ -152,9 +161,10 @@ final class NatureLayerView: UIView {
                 let box = path.boundingRect
                 let gradient = CAGradientLayer()
                 gradient.frame = box
-                gradient.colors = [UIColor.white.withAlphaComponent(0.9).cgColor,
-                                   UIColor.white.withAlphaComponent(0.6).cgColor,
-                                   UIColor(Color(hex: "#EAF7FF")).withAlphaComponent(0).cgColor]
+                let tint = UIColor(Color(hex: theme.cloud))
+                gradient.colors = [tint.withAlphaComponent(theme.cloudOpacity.top).cgColor,
+                                   tint.withAlphaComponent(theme.cloudOpacity.middle).cgColor,
+                                   tint.withAlphaComponent(0).cgColor]
                 gradient.locations = [0, 0.45, 1]
                 let mask = CAShapeLayer()
                 mask.path = path.applying(CGAffineTransform(translationX: -box.minX, y: -box.minY)).cgPath
@@ -167,6 +177,42 @@ final class NatureLayerView: UIView {
                 scene.addSublayer(gradient)
             }
         }
+    }
+
+    /// Night (starry): small stars over the top of the screen, each twinkling on its own rhythm,
+    /// showing between the leaves.
+    private func addStars(_ layout: NatureLayout) {
+        var rng = SeededRandom(seed: 0x57A2_5EED)
+        let bottom = layout.safeTop + NatureLayout.contentInset - 10
+        for _ in 0..<56 {
+            let size = CGFloat(rng.next(in: 1...2.2))
+            let star = CALayer()
+            star.bounds = CGRect(x: 0, y: 0, width: size, height: size)
+            star.cornerRadius = size / 2
+            star.backgroundColor = UIColor(Color(hex: "#EAF0FF")).cgColor
+            star.position = CGPoint(x: rng.next(in: 0...Double(layout.size.width)), y: rng.next(in: 0...Double(bottom)))
+            let bright = rng.next(in: 0.55...0.95)
+            star.opacity = Float(bright)
+            star.add(sway("opacity", from: CGFloat(bright * 0.3), to: CGFloat(bright),
+                          period: rng.next(in: 2.4...5.5), phase: rng.next(in: 0...(2 * .pi))), forKey: "twinkle")
+            scene.addSublayer(star)
+        }
+    }
+
+    /// Night (starry): a pale crescent moon with a soft glow, behind the branch.
+    private func addMoon(_ layout: NatureLayout) {
+        let radius: CGFloat = 15
+        let disc = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
+        let bite = CGPath(ellipseIn: CGRect(x: -radius + 7, y: -radius - 4, width: radius * 2, height: radius * 2), transform: nil)
+        let moon = CAShapeLayer()
+        moon.path = disc.subtracting(bite)
+        moon.fillColor = UIColor(Color(hex: "#F4EBCB")).cgColor
+        moon.shadowColor = moon.fillColor
+        moon.shadowRadius = 10
+        moon.shadowOpacity = 0.7
+        moon.shadowOffset = .zero
+        moon.position = CGPoint(x: layout.size.width * 0.1, y: layout.safeTop + 24)
+        scene.addSublayer(moon)
     }
 
     private func addClusters(_ images: [ClusterImages.Pair], front: Bool, layout: NatureLayout, scale: CGFloat) {
@@ -189,7 +235,7 @@ final class NatureLayerView: UIView {
     private func addWood(_ layout: NatureLayout) {
         let gradient = CAGradientLayer()
         gradient.frame = CGRect(origin: .zero, size: layout.size)
-        gradient.colors = ["#44334F", "#342A49", "#57405A"].map { UIColor(Color(hex: $0)).cgColor }
+        gradient.colors = theme.wood.map { UIColor(Color(hex: $0)).cgColor }
         let start = layout.branchPoint(0, 27)
         let end = layout.branchPoint(390, 297)
         gradient.startPoint = CGPoint(x: start.x / layout.size.width, y: start.y / layout.size.height)
@@ -201,7 +247,7 @@ final class NatureLayerView: UIView {
     }
 
     private func addLooseLeaves(_ layout: NatureLayout, scale: CGFloat) {
-        looseImages = ClusterImages.looseLeaves(scale: scale)
+        looseImages = ClusterImages.looseLeaves(theme, scale: scale)
         looseLayers = NatureArt.looseLeaves.enumerated().map { index, loose in
             let layer = leafLayer(looseImages[index], scale: scale)
             layer.position = layout.position(of: loose)
