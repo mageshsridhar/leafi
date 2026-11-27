@@ -702,13 +702,7 @@ private struct NatureBackdrop: View {
     var body: some View {
         let scrolled = scroll.offset > 2
         let frost = min(1, max(0, scroll.offset) / 120)
-        Group {
-            if NatureEngine.usesLayers {
-                NatureHeroBackgroundLayers(animated: animated && !scrolled, fallFloor: hasStack ? scroll.stackTop : nil)
-            } else {
-                NatureHeroBackground(animated: animated && !scrolled, fallFloor: hasStack ? scroll.stackTop : nil)
-            }
-        }
+        NatureHeroBackground(animated: animated && !scrolled, fallFloor: hasStack ? scroll.stackTop : nil)
             .blur(radius: 14 * frost)
             // Frosted, like the system's blur: lighter as well as softer, so text over it stays easy to read.
             .overlay { Color.white.opacity(0.35 * frost).ignoresSafeArea() }
