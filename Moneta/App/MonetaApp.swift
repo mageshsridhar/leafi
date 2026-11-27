@@ -19,6 +19,8 @@ struct MonetaApp: App {
                 #endif
             }
             .environment(model)
+            // No scroll bars anywhere (lists, forms, sheets included: they inherit this).
+            .scrollIndicators(.hidden)
             .preferredColorScheme(model.settings.theme.colorScheme)
             .onChange(of: model.settings.backgroundRefresh) { _, on in BackgroundRefresh.reschedule(enabled: on) }
         }
