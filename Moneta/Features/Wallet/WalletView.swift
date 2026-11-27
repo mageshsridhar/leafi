@@ -73,11 +73,13 @@ struct WalletView: View {
         let _ = app.revision
         let wallet = makeModel(search: query)
         let loading = app.isFirstLoad && wallet.cards.isEmpty
+        let empty = wallet.cards.isEmpty && !loading
         NavigationStack {
             BannerScreen(health: wallet.health, bannerHeight: bannerEnd(wallet), fade: BannerLayout.defaultFade, ambient: true,
                          glowHidden: screenAway, backdrop: false,
                          onScroll: { [scroll] in scroll.offset = $0 }) {
-                if !collapsed {
+                // The empty Wallet is just the add-card prompt, centred on the screen.
+                if !collapsed && !empty {
                     header(wallet, showsSummary: !wallet.cards.isEmpty || loading).skeleton(loading).away(screenAway, drift: -drift, fades: reduceMotion)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
@@ -131,8 +133,8 @@ struct WalletView: View {
                         .opacity(screenAway ? 0 : 1)
                 }
             }
-            // The finger moves the held card, not the page.
-            .scrollDisabled(drag != nil)
+            // The finger moves the held card, not the page; and the empty Wallet doesn't scroll.
+            .scrollDisabled(drag != nil || empty)
             .sensoryFeedback(.impact(weight: .medium), trigger: drag?.id) { _, new in new != nil }
             .sensoryFeedback(.selection, trigger: drag?.to)
             // One blur over the scroll view (screen-sized), not one per section: the list isn't
@@ -170,7 +172,7 @@ struct WalletView: View {
                         .blur(radius: screenAway && !reduceMotion ? 12 : 0)
                 }
             }
-            .overlay(alignment: .top) { if !isSearchTab { navBar } }
+            .overlay(alignment: .top) { if !isSearchTab { navBar(empty: empty) } }
             .refreshable { await app.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $addingCard) { AddManualCardSheet() }
@@ -305,7 +307,7 @@ struct WalletView: View {
     /// (Search is its own button in the tab bar.) Opening a card, add turns into the card's options
     /// button and back grows out of the glass on the left; only the content moves. Closing runs it
     /// in reverse. With Reduce Motion the glass fades instead.
-    private var navBar: some View {
+    private func navBar(empty: Bool) -> some View {
         let onCard = screenAway && selectedCardID != nil
         let glassTransition: GlassEffectTransition = reduceMotion ? .materialize : .matchedGeometry
         return GlassEffectContainer(spacing: 8) {
@@ -323,7 +325,8 @@ struct WalletView: View {
                         if onCard {
                             Button { cardOptionsRequest += 1 } label: { navGlyph("ellipsis") }
                                 .accessibilityLabel("Card options")
-                        } else {
+                        } else if !empty {
+                            // (Hidden on the empty Wallet: the prompt itself adds the first card.)
                             Menu {
                                 Button("Link a bank account", systemImage: "building.columns", action: onAddAccount)
                                 Button("Add a manual card", systemImage: "creditcard") { addingCard = true }
@@ -568,10 +571,12 @@ struct WalletView: View {
 
     /// No cards yet: one card-shaped prompt in the middle of the screen; tapping anywhere on it
     /// starts linking a bank.
+    /// Fills the visible screen (between the status bar and the tab bar) with the prompt in the
+    /// middle; the page doesn't scroll while it shows.
     private var emptyState: some View {
         Button(action: onAddAccount) { EmptyCardPrompt() }
             .buttonStyle(CardPressStyle())
-            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.86 }
+            .containerRelativeFrame(.vertical, alignment: .center)
     }
 }
 
