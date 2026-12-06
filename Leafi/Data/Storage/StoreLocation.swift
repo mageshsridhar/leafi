@@ -35,7 +35,7 @@ enum StoreLocation {
 
     /// SQLite creates its files itself, so protect each one after opening too.
     private static func protectFiles(in folder: URL, protector: FileProtecting) {
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? [] {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: CompleteFileProtection.fileSystemPath(folder))) ?? [] {
             try? protector.protect(folder.appending(path: name))
         }
     }
@@ -49,6 +49,10 @@ protocol FileProtecting: Sendable {
 /// SEC-1: readable only while the phone is unlocked.
 struct CompleteFileProtection: FileProtecting {
     func protect(_ url: URL) throws {
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path())
+        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: Self.fileSystemPath(url))
     }
+
+    /// The path as the file system knows it. `URL.path()` percent-encodes it ("Application%20Support"),
+    /// which names a folder that doesn't exist; on a phone that made protecting the store fail.
+    static func fileSystemPath(_ url: URL) -> String { url.path(percentEncoded: false) }
 }
