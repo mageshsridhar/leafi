@@ -1,7 +1,7 @@
-# Moneta Xcode project definition. Generate the .xcodeproj with: xcodegen generate
-name: Moneta
+# Leafi Xcode project definition. Generate the .xcodeproj with: xcodegen generate
+name: Leafi
 options:
-  bundleIdPrefix: dev.moneta
+  bundleIdPrefix: dev.leafi
   deploymentTarget:
     iOS: "26.0"
 settings:
@@ -11,37 +11,37 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     DEVELOPMENT_TEAM: ""
 targets:
-  Moneta:
+  Leafi:
     type: application
     platform: iOS
     sources:
-      - path: Moneta
+      - path: Leafi
         excludes: ["App/Info.plist"]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.moneta.app
-        INFOPLIST_FILE: Moneta/App/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: dev.leafi.app
+        INFOPLIST_FILE: Leafi/App/Info.plist
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Moneta
-        INFOPLIST_KEY_NSFaceIDUsageDescription: Moneta uses Face ID to keep your spending private.
+        INFOPLIST_KEY_CFBundleDisplayName: Leafi
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Leafi uses Face ID to keep your spending private.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
-  MonetaTests:
+  LeafiTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [MonetaTests]
+    sources: [LeafiTests]
     dependencies:
-      - target: Moneta
+      - target: Leafi
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Moneta:
+  Leafi:
     build:
       targets:
-        Moneta: all
-        MonetaTests: [test]
+        Leafi: all
+        LeafiTests: [test]
     test:
-      targets: [MonetaTests]
+      targets: [LeafiTests]
