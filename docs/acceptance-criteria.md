@@ -1,18 +1,18 @@
-# Acceptance Criteria — Moneta (v1)
+# Acceptance Criteria — Leafi (v1)
 
 Status: draft for sign-off · 2026-11-23
-Design reference: `Moneta/docs/mockups/screens.html` (all screens) and `Moneta/docs/mockups/banner-motion.html` (banner motion, option 1).
+Design reference: `Leafi/docs/mockups/screens.html` (all screens) and `Leafi/docs/mockups/banner-motion.html` (banner motion, option 1).
 
 This document bounds v1. Anything not listed under **In scope** is out of scope. A change to scope means editing this document first.
 
-> **Expense tracker mode (2026-11-25).** Moneta is now an expense tracker. Budgets are hidden behind `Features.budgets = false` (`Moneta/App/Features.swift`): no Budgets tab, no budget figures or health colors anywhere, and no budget controls in Transaction detail. The budget code, the stored budget records and the backup format are kept, so turning the flag back on restores sections 8.5, 8.6 and the budget parts of W-1, T-4, T-5 and V-6. Criteria changed for this mode are marked **(expense mode)**.
+> **Expense tracker mode (2026-11-25).** Leafi is now an expense tracker. Budgets are hidden behind `Features.budgets = false` (`Leafi/App/Features.swift`): no Budgets tab, no budget figures or health colors anywhere, and no budget controls in Transaction detail. The budget code, the stored budget records and the backup format are kept, so turning the flag back on restores sections 8.5, 8.6 and the budget parts of W-1, T-4, T-5 and V-6. Criteria changed for this mode are marked **(expense mode)**.
 
 ---
 
 ## 0. Scope
 
 ### In scope
-- **Moneta**, an iPhone app for one person (the owner), installed from Xcode. The Xcode project, target and display name are all `Moneta`.
+- **Leafi**, an iPhone app for one person (the owner), installed from Xcode. The Xcode project, target and display name are all `Leafi`.
 - Linking spending cards and accounts through Plaid.
 - Transactions, recurring bills and subscriptions, spending analytics. Monthly budgets with rollover are built but hidden (expense mode).
 - Light and dark mode.
@@ -30,12 +30,12 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ### Open items (must be closed before the related work starts)
 | # | Item | Blocks |
 |---|------|--------|
-| O-3 | App icon (name decided: **Moneta**) | Final build |
+| O-3 | App icon (name decided: **Leafi**) | Final build |
 
 ---
 
 ## 1. Platform and distribution
-- **P-1** Runs on iPhone only, iOS 18.0 or later. iPad is not a supported destination.
+- **P-1** Runs on iPhone only, iOS 26.0 or later (Liquid Glass). iPad is not a supported destination.
 - **P-2** Built with SwiftUI and SwiftData. No third-party analytics or tracking SDKs.
 - **P-3** Installs and runs when signed with a free Apple ID (Personal Team). The app uses no capability that requires a paid account: no push, associated domains, or App Groups.
 - **P-4** Reinstalling from Xcode over an existing install keeps all app data.
@@ -44,7 +44,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 ## 2. Plaid connection
 - **PL-1** Plaid `client_id` and `secret` are entered once in Settings and stored only in the Keychain. They never appear in logs, exports, or the UI after saving; the UI shows "Saved in Keychain".
 - **PL-2** The mode is switchable between **Sandbox** and **Live (Trial plan)**. Each mode keeps its own data; switching never mixes transactions.
-- **PL-3** Adding an account opens Plaid **Hosted Link** in browser mode (`is_mobile_app = false`, no `redirect_uri`) in an `ASWebAuthenticationSession` sheet. Plaid sends the user back via `completion_redirect_uri = moneta://link-complete`. On that callback the app reads the `public_token` from `/link/token/get`. No universal links are used (see `docs/spikes/hosted-link.md`).
+- **PL-3** Adding an account opens Plaid **Hosted Link** in browser mode (`is_mobile_app = false`, no `redirect_uri`) in an `ASWebAuthenticationSession` sheet. Plaid sends the user back via `completion_redirect_uri = leafi://link-complete`. On that callback the app reads the `public_token` from `/link/token/get`. No universal links are used (see `docs/spikes/hosted-link.md`).
 - **PL-4** Banks that log in on their own website (OAuth) complete successfully in Sandbox, tested with Plaid's Sandbox OAuth institution.
 - **PL-5** After linking, the temporary token is exchanged for an access token. The access token is stored only in the Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
 - **PL-6** The Add-account sheet shows **"N of 10 used"** connections. At 10 the Continue button is disabled and the sheet explains why.
@@ -225,7 +225,7 @@ This document bounds v1. Anything not listed under **In scope** is out of scope.
 
 ## 11. Engineering and process
 ### 11.1 Workflow
-- **E-1** Source lives in a **private** GitHub repository, `moneta`. `main` is always buildable, and its tests pass.
+- **E-1** Source lives in a **private** GitHub repository, `leafi`. `main` is always buildable, and its tests pass.
 - **E-2** All changes after the initial commit go through pull requests, one at a time. Each PR is small and does one thing (target: under about 300 changed lines excluding generated files), so it can be reviewed quickly. Dependent work uses stacked PRs.
 - **E-3** Every PR description states what changed, how it was tested, and which acceptance criteria it covers (by ID). PRs with UI changes include Simulator screenshots in light and dark mode.
 - **E-4** Development is test-first (TDD): a failing test is written before the code that makes it pass. Logic, sync and storage code is not merged without tests.
