@@ -57,6 +57,17 @@ struct LedgerWriteTests {
         #expect(try ledger.cards().first?.name == "Card")
     }
 
+    /// The name the bank (or the user, for a manual card) gave it, shown when renaming and used
+    /// again if the new name is cleared.
+    @Test func keepsTheOriginalNameUnderANickname() throws {
+        try ledger.setNickname("Daily", for: "acc")
+        #expect(try ledger.originalName(for: "acc") == "Card")
+        let manual = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#000000")
+        try ledger.setNickname("Wallet cash", for: manual)
+        #expect(try ledger.originalName(for: manual) == "Cash")
+        #expect(try ledger.originalName(for: "missing") == nil)
+    }
+
     @Test func savesANewCardOrder() throws {
         context.insert(AccountRecord(accountID: "acc2", itemID: "item", name: "Other", mask: "2", type: "credit"))
         let manual = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#000000")

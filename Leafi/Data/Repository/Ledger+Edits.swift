@@ -37,7 +37,7 @@ extension Ledger {
     }
 
     func setNickname(_ nickname: String?, for accountID: String) throws {
-        let trimmed = (nickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = String((nickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(CardNaming.limit))
         try settings(for: accountID).nickname = trimmed.isEmpty ? nil : trimmed
         try context.save()
     }
