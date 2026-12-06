@@ -33,8 +33,11 @@ enum BackupCodec {
         return try JSONEncoder().encode(envelope)
     }
 
+    /// What backups are tagged with: this app's, and the one it wrote while it was called Moneta.
+    static let formats: Set<String> = ["leafi-backup", "moneta-backup"]
+
     static func open(_ file: Data, password: String) throws -> Data {
-        guard let envelope = try? JSONDecoder().decode(BackupEnvelope.self, from: file), envelope.format == "leafi-backup",
+        guard let envelope = try? JSONDecoder().decode(BackupEnvelope.self, from: file), formats.contains(envelope.format),
               let salt = Data(base64Encoded: envelope.salt), let combined = Data(base64Encoded: envelope.ciphertext)
         else { throw BackupError.notABackup }
         guard envelope.version == 1 else { throw BackupError.unsupportedVersion }
