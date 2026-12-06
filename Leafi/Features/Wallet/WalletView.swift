@@ -212,7 +212,10 @@ struct WalletView: View {
         guard let from = frames.stackCards[cardID], let to = frames.detailCard else { return reset() }
         hiddenCardID = cardID   // the copy takes its place in the same frame
         raisedCards = cardsOnTop(of: cardID)
-        flight = CardFlight(cardID: cardID, from: from, to: to) {
+        let openingID = UUID()
+        flight = CardFlight(id: openingID, cardID: cardID, from: from, to: to) {
+            // A replaced flight's copy still reports landing when it's removed: ignore it.
+            guard flight?.id == openingID else { return }
             flight = nil
             landedCardID = cardID
         }
@@ -223,6 +226,8 @@ struct WalletView: View {
     /// Mirrors opening, in one motion: the details fade as the card flies back to its place and
     /// everything else comes back in from the edges, the cards on top of it settling over it.
     private func close(_ cardID: String) {
+        // One transition at a time: back does nothing while a card is still in the air.
+        guard flight == nil else { return }
         // Its stack slot: the card is hidden there but still laid out.
         guard let from = frames.detailCard, let to = frames.stackCards[cardID] else { return reset() }
         if reduceMotion {
@@ -233,7 +238,9 @@ struct WalletView: View {
             return
         }
         landedCardID = nil
-        flight = CardFlight(cardID: cardID, from: from, to: to) {
+        let closingID = UUID()
+        flight = CardFlight(id: closingID, cardID: cardID, from: from, to: to) {
+            guard flight?.id == closingID else { return }   // a stale copy's landing: ignore
             flight = nil
             hiddenCardID = nil
             selectedCardID = nil
@@ -609,7 +616,7 @@ final class CardFrames {
 
 /// One trip of a card between the stack and the card page.
 struct CardFlight: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let cardID: String
     let from: CGRect
     let to: CGRect
