@@ -39,13 +39,15 @@ struct ConnectionRecoveryTests {
         container.mainContext.insert(PlaidItemRecord(itemID: "item-a", institutionID: "ins_1", institutionName: "First Bank"))
         let lookup = FakeLookup()
         let restored = await ConnectionRecovery(context: container.mainContext, secrets: secrets, lookup: lookup).recover(in: .production)
-        #expect(restored == 0 && lookup.looked.isEmpty && (try items().count) == 1)
+        let count = try items().count
+        #expect(restored == 0 && lookup.looked.isEmpty && count == 1)
     }
 
     @Test func onlyRebuildsBanksFromTheModeInUse() async throws {
         try await secrets.save("access-sandbox-bbb", for: .accessToken(itemID: "item-b"))
         let restored = await ConnectionRecovery(context: container.mainContext, secrets: secrets, lookup: FakeLookup()).recover(in: .production)
-        #expect(restored == 0 && (try items()).isEmpty)
+        let none = try items().isEmpty
+        #expect(restored == 0 && none)
     }
 
     @Test func stillRebuildsWhenPlaidCantNameTheBank() async throws {
