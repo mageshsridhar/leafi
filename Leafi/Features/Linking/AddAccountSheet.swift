@@ -13,7 +13,10 @@ enum AddAccountText {
         if let error = error as? LinkError, error == .connectionLimitReached { return "You've used all 10 connections on Plaid's Trial plan." }
         if let error = error as? PlaidError, error.code == "INVALID_API_KEYS" { return "Plaid didn't accept the API keys. Check them in Settings." }
         if error is URLError { return "Couldn't reach Plaid. Check your connection and try again." }
-        return "Something went wrong. Nothing was changed."
+        // Anything else from Plaid is usually a setup issue in the Plaid Dashboard: say what Plaid said.
+        if let error = error as? PlaidError { return "Plaid couldn't start linking: \(error.message) (\(error.code))" }
+        let ns = error as NSError
+        return "Something went wrong. Nothing was changed. (\(ns.domain) \(ns.code))"
     }
 }
 
