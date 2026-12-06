@@ -419,8 +419,11 @@ struct WalletView: View {
                 // passes over or under each neighbour as it crosses that card's place.
                 .zIndex(held && offset > 0 ? (CGFloat(index) * offset + dragDY) / offset
                         : dipping[card.id] != nil ? -1 : Double(slot))
-                .simultaneousGesture(reorder(card.id, index: index, step: offset, count: w.cards.count),
-                                     including: selectedCardID == nil ? .all : .none)
+                // Hold to pick it up; a drag that moves straight away scrolls the page instead.
+                .gesture(HoldToDrag(isEnabled: selectedCardID == nil && offset > 0,
+                                    onBegan: { beginReorder(card.id, index: index) },
+                                    onChanged: { moveReorder(card.id, index: index, step: offset, count: w.cards.count, dy: $0) },
+                                    onEnded: { drop() }))
                 .accessibilityAction(named: "Move up") { move(card.id, by: -1, in: w.cards) }
                 .accessibilityAction(named: "Move down") { move(card.id, by: 1, in: w.cards) }
             }
@@ -435,39 +438,37 @@ struct WalletView: View {
     // MARK: Reordering
 
     /// Hold a card until it lifts, then drag it up or down the stack; the others slide to make room.
-    private func reorder(_ cardID: String, index: Int, step: CGFloat, count: Int) -> some Gesture {
-        LongPressGesture(minimumDuration: 0.35)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
-            .onChanged { value in
-                guard case .second(true, let moved) = value, step > 0 else { return }
-                if drag == nil {
-                    dragDY = 0
-                    withAnimation(WalletHero.lift) { drag = CardDrag(id: cardID, from: index, to: index) }
-                }
-                let dy = moved?.translation.height ?? 0
-                var still = Transaction(); still.disablesAnimations = true
-                withTransaction(still) { dragDY = dy }
-                let to = min(max(Int(((CGFloat(index) * step + dy) / step).rounded()), 0), count - 1)
-                guard let current = drag, to != current.to else { return }
-                if to < current.to {
-                    // Moving up: the cards it passes go down under it, then come back up in front.
-                    let ids = (to..<current.to).map { slotWhileDraggingID(at: $0, current) }
-                    var next = current; next.to = to
-                    let heldTop = CGFloat(index) * step + dy
-                    let targets = Dictionary(uniqueKeysWithValues: ids.map { id in
-                        // A card with others in front of it hides behind the front card; one that
-                        // becomes the front card has nothing to hide behind, so it clears the held card.
-                        let becomesFront = slotWhileDragging(id, next, ids: makeModel().cards.map(\.id)) == count - 1
-                        return (id, becomesFront ? heldTop + cardHeight + 8 : CGFloat(count - 1) * step)
-                    })
-                    withAnimation(WalletHero.dip) { dipping.merge(targets) { _, new in new }; drag?.to = to } completion: {
-                        withAnimation(WalletHero.shuffle) { for id in ids { dipping[id] = nil } }
-                    }
-                } else {
-                    withAnimation(WalletHero.shuffle) { drag?.to = to }
-                }
+    /// The card lifts once it's been held.
+    private func beginReorder(_ cardID: String, index: Int) {
+        guard drag == nil else { return }
+        dragDY = 0
+        withAnimation(WalletHero.lift) { drag = CardDrag(id: cardID, from: index, to: index) }
+    }
+
+    /// The held card follows the finger; the others make way in the new order.
+    private func moveReorder(_ cardID: String, index: Int, step: CGFloat, count: Int, dy: CGFloat) {
+        guard drag?.id == cardID, step > 0 else { return }
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { dragDY = dy }
+        let to = min(max(Int(((CGFloat(index) * step + dy) / step).rounded()), 0), count - 1)
+        guard let current = drag, to != current.to else { return }
+        if to < current.to {
+            // Moving up: the cards it passes go down under it, then come back up in front.
+            let ids = (to..<current.to).map { slotWhileDraggingID(at: $0, current) }
+            var next = current; next.to = to
+            let heldTop = CGFloat(index) * step + dy
+            let targets = Dictionary(uniqueKeysWithValues: ids.map { id in
+                // A card with others in front of it hides behind the front card; one that
+                // becomes the front card has nothing to hide behind, so it clears the held card.
+                let becomesFront = slotWhileDragging(id, next, ids: makeModel().cards.map(\.id)) == count - 1
+                return (id, becomesFront ? heldTop + cardHeight + 8 : CGFloat(count - 1) * step)
+            })
+            withAnimation(WalletHero.dip) { dipping.merge(targets) { _, new in new }; drag?.to = to } completion: {
+                withAnimation(WalletHero.shuffle) { for id in ids { dipping[id] = nil } }
             }
-            .onEnded { _ in drop() }
+        } else {
+            withAnimation(WalletHero.shuffle) { drag?.to = to }
+        }
     }
 
     /// Where a card sits while another is held: the stack in the new order the drag proposes.
