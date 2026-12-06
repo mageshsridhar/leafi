@@ -52,6 +52,15 @@ struct Ledger {
         .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
     }
 
+    /// The card's own name, before any nickname: the bank's account name, or what the user called a
+    /// manual card when adding it.
+    func originalName(for cardID: String) throws -> String? {
+        if let account = try context.fetch(FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.accountID == cardID })).first {
+            return account.name
+        }
+        return try context.fetch(FetchDescriptor<ManualCardRecord>(predicate: #Predicate { $0.cardID == cardID })).first?.name
+    }
+
     func budgetPlans() throws -> [BudgetPlan] {
         try context.fetch(FetchDescriptor<BudgetRecord>()).compactMap { b in
             guard let start = MonthKey(id: b.startMonth) else { return nil }
