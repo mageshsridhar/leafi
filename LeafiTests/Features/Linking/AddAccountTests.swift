@@ -24,4 +24,10 @@ struct AddAccountTests {
         // Anything else keeps the plain message, with a short code to tell failures apart.
         #expect(AddAccountText.message(for: CocoaError(.fileNoSuchFile)) == "Something went wrong. Nothing was changed. (NSCocoaErrorDomain 4)")
     }
+
+    /// While the app can't reach its store, it won't link: a link made then would be lost and
+    /// still use up one of Plaid's Trial connections.
+    @Test func asksToUnlockWhenTheStoreIsUnavailable() {
+        #expect(AddAccountText.message(for: LinkError.storeUnavailable) == "Unlock your phone, then try again. Nothing was changed.")
+    }
 }

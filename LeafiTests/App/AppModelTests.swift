@@ -85,4 +85,32 @@ final class AppModelTests {
         #expect(AppModel.syncFailureMessage(count: 1) == "Couldn't update 1 bank. Pull down to try again.")
         #expect(AppModel.syncFailureMessage(count: 3) == "Couldn't update 3 banks. Pull down to try again.")
     }
+
+    /// If the app started on temporary storage (the store couldn't open, say the phone was locked
+    /// during a background launch), it switches to the real store as soon as it can, so nothing done
+    /// afterwards is lost.
+    @Test func leavesTemporaryStorageForTheRealStoreWhenItCan() throws {
+        let fallback = try AppModel(settings: settings, secrets: secrets, storeBase: base, plaidOverride: plaid, inMemory: true, fallback: true)
+        #expect(fallback.isUsingFallbackStore)
+        #expect(fallback.reopenRealStoreIfNeeded())
+        #expect(!fallback.isUsingFallbackStore)
+        fallback.context.insert(ManualCardRecord(cardID: "kept", name: "Kept", mask: nil, colorHex: "#000000"))
+        try fallback.context.save()
+        #expect(try model().snapshot().cards.map(\.id) == ["kept"])   // a fresh launch sees it
+    }
+
+    @Test func aSampleStoreInMemoryStaysInMemory() throws {
+        let sample = try AppModel(settings: settings, secrets: secrets, storeBase: base, plaidOverride: plaid, inMemory: true)
+        #expect(!sample.isUsingFallbackStore)
+        #expect(!sample.reopenRealStoreIfNeeded())
+    }
+
+    /// Syncing into temporary storage would only be thrown away, so it waits for the real store.
+    @Test func doesntSyncIntoTemporaryStorage() async throws {
+        let fallback = try AppModel(settings: settings, secrets: secrets, storeBase: base, plaidOverride: plaid, inMemory: true, fallback: true)
+        fallback.context.insert(PlaidItemRecord(itemID: "i", institutionID: "ins", institutionName: "Bank"))
+        try await secrets.save("access-sandbox-x", for: .accessToken(itemID: "i"))
+        await fallback.refresh()
+        #expect(plaid.cursorsSent.isEmpty)
+    }
 }
