@@ -297,7 +297,8 @@ enum NatureArt {
     static let clusterLeaves: [[Leaf]] = {
         var rng = SeededRandom(seed: 0xB1_0E_1EAF)
         return clusters.map { cluster in
-            let count = Int(cluster.radius * 0.95)
+            // About 400 leaves in all: full, but with sky showing between the clusters.
+            let count = Int(cluster.radius * 0.72)
             let spread = Double(spreadRadius(cluster))
             let leaves = (0..<count).map { _ -> Leaf in
                 let direction = rng.next(in: -180...180)
