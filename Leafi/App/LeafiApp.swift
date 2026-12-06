@@ -26,6 +26,9 @@ struct LeafiApp: App {
         }
         .onChange(of: phase) { _, new in
             if new == .background { BackgroundRefresh.reschedule(enabled: model.settings.backgroundRefresh) }
+            // Started on temporary storage (say, launched in the background while locked)? Switch
+            // to the real store now that the app is in front, and sync it.
+            if new == .active, model.reopenRealStoreIfNeeded() { Task { await model.refresh() } }
         }
         .backgroundTask(.appRefresh(BackgroundRefresh.taskID)) {
             await runBackgroundRefresh()
@@ -59,8 +62,9 @@ struct LeafiApp: App {
             return try AppModel(settings: settings, secrets: KeychainStore())
         } catch {
             // The store couldn't open (for example the phone is locked during a background launch).
-            // Fall back to memory so the app stays usable; nothing is lost on disk.
-            return try! AppModel(settings: settings, secrets: KeychainStore(), inMemory: true)
+            // Fall back to temporary storage for now; the app switches to the real store as soon as
+            // it can, and won't link or sync until then, so nothing is lost.
+            return try! AppModel(settings: settings, secrets: KeychainStore(), inMemory: true, fallback: true)
         }
     }
 }

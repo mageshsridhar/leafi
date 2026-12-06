@@ -7,11 +7,13 @@ enum SecretKey: Hashable, Sendable {
     case plaidSecret(PlaidEnvironment)
     case accessToken(itemID: String)
 
+    static let accessTokenPrefix = "plaid.accessToken."
+
     var account: String {
         switch self {
         case .plaidClientID(let env): "plaid.\(env.rawValue).clientID"
         case .plaidSecret(let env): "plaid.\(env.rawValue).secret"
-        case .accessToken(let itemID): "plaid.accessToken.\(itemID)"
+        case .accessToken(let itemID): "\(Self.accessTokenPrefix)\(itemID)"
         }
     }
 }
@@ -21,6 +23,8 @@ protocol SecretStore: Sendable {
     func read(_ key: SecretKey) async throws -> String?
     func save(_ value: String, for key: SecretKey) async throws
     func delete(_ key: SecretKey) async throws
+    /// The item IDs of every saved bank access key.
+    func accessTokenItemIDs() async throws -> [String]
 }
 
 struct KeychainError: Error, Equatable {
@@ -65,6 +69,21 @@ actor KeychainStore: SecretStore {
     func delete(_ key: SecretKey) throws {
         let status = SecItemDelete(baseQuery(key) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
+    }
+
+    func accessTokenItemIDs() throws -> [String] {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: service,
+                                    kSecReturnAttributes as String: true,
+                                    kSecMatchLimit as String: kSecMatchLimitAll]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else { throw KeychainError(status: status) }
+        let prefix = SecretKey.accessTokenPrefix
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
+            .filter { $0.hasPrefix(prefix) }
+            .map { String($0.dropFirst(prefix.count)) }
     }
 
     private func baseQuery(_ key: SecretKey) -> [String: Any] {

@@ -10,7 +10,10 @@ final class AppModel {
     let secrets: SecretStore
     @ObservationIgnored private let storeBase: URL
     @ObservationIgnored private let plaidOverride: PlaidDataSource?
-    @ObservationIgnored private let inMemory: Bool
+    @ObservationIgnored private var inMemory: Bool
+    /// Running on temporary storage because the real store couldn't open, as opposed to an
+    /// in-memory store on purpose (sample data).
+    private(set) var isUsingFallbackStore: Bool
 
     private(set) var container: ModelContainer
     /// Bumped after every sync or edit so screens refresh.
@@ -22,27 +25,39 @@ final class AppModel {
     /// S-8: a short, non-blocking message when something went wrong.
     var syncMessage: String?
 
-    /// True when the real store couldn't open and the app is running on memory (S-6).
-    var isUsingFallbackStore: Bool { inMemory }
-
     var context: ModelContext { container.mainContext }
     var ledger: Ledger { Ledger(context: context) }
 
     init(settings: AppSettings, secrets: SecretStore, storeBase: URL = StoreLocation.defaultBase,
-         plaidOverride: PlaidDataSource? = nil, inMemory: Bool = false) throws {
+         plaidOverride: PlaidDataSource? = nil, inMemory: Bool = false, fallback: Bool = false) throws {
         self.settings = settings
         self.secrets = secrets
         self.storeBase = storeBase
         self.plaidOverride = plaidOverride
         self.inMemory = inMemory
+        self.isUsingFallbackStore = fallback
         container = inMemory ? try LeafiStore.inMemory() : try StoreLocation.openContainer(for: settings.environment, in: storeBase)
     }
 
     /// PL-2: each mode has its own data.
     func switchEnvironment(to environment: PlaidEnvironment) throws {
         settings.environment = environment
+        if isUsingFallbackStore, reopenRealStoreIfNeeded() { return }
         container = inMemory ? try LeafiStore.inMemory() : try StoreLocation.openContainer(for: environment, in: storeBase)
         revision += 1
+    }
+
+    /// S-6: when the app started on temporary storage, switches to the real store as soon as it
+    /// opens (the phone unlocked, or the app came to the front), so nothing done from then on is
+    /// lost. Returns true if it switched.
+    @discardableResult
+    func reopenRealStoreIfNeeded() -> Bool {
+        guard isUsingFallbackStore, let real = try? StoreLocation.openContainer(for: settings.environment, in: storeBase) else { return false }
+        container = real
+        inMemory = false
+        isUsingFallbackStore = false
+        revision += 1
+        return true
     }
 
     func didEdit() { revision += 1 }
@@ -83,8 +98,14 @@ final class AppModel {
 
     func refresh(forceRecurring: Bool = false) async {
         guard !isSyncing else { return }
+        // Nothing synced into temporary storage would be kept: wait for the real store.
+        if isUsingFallbackStore, !reopenRealStoreIfNeeded() { return }
         isSyncing = true
         defer { isSyncing = false; isFirstLoad = false; revision += 1 }
+        // Banks linked but forgotten (say, while on temporary storage) come back first, then sync.
+        if let client = await plaidClient() {
+            _ = await ConnectionRecovery(context: context, secrets: secrets, lookup: client).recover(in: settings.environment)
+        }
         guard let plaid = await dataSource() else { return }
         let engine = SyncEngine(context: context, plaid: plaid, secrets: secrets)
         let transactions = await engine.syncTransactions()

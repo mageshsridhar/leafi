@@ -133,6 +133,7 @@ struct CardDetailView: View {
 
     /// PL-7: re-login through update mode, then sync.
     private func reconnect(_ card: Card) async {
+        if app.isUsingFallbackStore, !app.reopenRealStoreIfNeeded() { return }
         guard let plaid = await app.plaidClient() else { return }
         let service = LinkService(context: app.context, plaid: plaid, secrets: app.secrets, settings: app.settings, web: WebAuthenticator())
         try? await service.reconnect(itemID: card.itemID)

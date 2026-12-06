@@ -11,6 +11,7 @@ enum AddAccountText {
 
     static func message(for error: Error) -> String {
         if let error = error as? LinkError, error == .connectionLimitReached { return "You've used all 10 connections on Plaid's Trial plan." }
+        if let error = error as? LinkError, error == .storeUnavailable { return "Unlock your phone, then try again. Nothing was changed." }
         if let error = error as? PlaidError, error.code == "INVALID_API_KEYS" { return "Plaid didn't accept the API keys. Check them in Settings." }
         if error is URLError { return "Couldn't reach Plaid. Check your connection and try again." }
         // Anything else from Plaid is usually a setup issue in the Plaid Dashboard: say what Plaid said.
@@ -65,6 +66,8 @@ struct AddAccountSheet: View {
     }
 
     private func link() async {
+        // Never link into temporary storage: the bank would be lost and still use a connection.
+        if app.isUsingFallbackStore, !app.reopenRealStoreIfNeeded() { message = AddAccountText.message(for: LinkError.storeUnavailable); return }
         guard let plaid = await app.plaidClient() else { hasKeys = false; return }
         working = true
         defer { working = false }

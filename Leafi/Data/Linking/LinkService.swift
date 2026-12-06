@@ -20,6 +20,8 @@ protocol WebAuthenticating: Sendable {
 enum LinkError: Error, Equatable {
     case connectionLimitReached
     case missingAccessToken
+    /// The store isn't open (phone locked): a link now would be lost and still use a connection.
+    case storeUnavailable
 }
 
 enum LinkOutcome: Equatable {

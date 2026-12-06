@@ -42,6 +42,14 @@ extension PlaidClient {
     }
 
     /// PL-8: the connection slot is not returned.
+    /// The bank an access key belongs to (for rebuilding a lost connection).
+    func institutionID(accessToken: String) async throws -> String? {
+        struct Item: Decodable { let institutionId: String? }
+        struct Reply: Decodable { let item: Item }
+        let reply: Reply = try await post("/item/get", ["access_token": accessToken])
+        return reply.item.institutionId
+    }
+
     func removeItem(accessToken: String) async throws {
         struct Reply: Decodable {}
         let _: Reply = try await post("/item/remove", ["access_token": accessToken])
