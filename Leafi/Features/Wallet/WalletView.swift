@@ -52,8 +52,6 @@ struct WalletView: View {
     @Namespace private var glass
     @State private var addingExpense = false
     /// Screen positions of the scrolling filter pills and the pinned bar's pills.
-    @State private var pillsTop: CGFloat = .infinity
-    @State private var pinnedPillsTop: CGFloat = 0
     /// Set for the Search tab: the same Wallet, searching. As it appears the summary and cards
     /// slide up and away, the list rises and the filters stay pinned at the top; the system's glass
     /// search field sits above the keyboard.
@@ -110,7 +108,7 @@ struct WalletView: View {
                         }
                         Group {
                             pills(wallet).padding(.top, 14)
-                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { pillsTop = $0 }
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY + 14 } action: { [scroll] in scroll.pillsTop = $0 }
                             if filter == .recurring {
                                 comingUp(wallet)
                             } else {
@@ -137,16 +135,12 @@ struct WalletView: View {
             .scrollDisabled(drag != nil || empty)
             .sensoryFeedback(.impact(weight: .medium), trigger: drag?.id) { _, new in new != nil }
             .sensoryFeedback(.selection, trigger: drag?.to)
-            // One blur over the scroll view (screen-sized), not one per section: the list isn't
-            // lazy, so blurring it directly would redraw every transaction off screen each frame.
+            // One blur over the scroll view (screen-sized), not one per section.
             .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             .overlay(alignment: .top) {
-                let pinned = !wallet.cards.isEmpty && WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop)
-                // Always laid out so its pill row can be measured; hidden (also from VoiceOver) until pinned.
-                Group {
-                    if pinned { pinnedBar(wallet).transition(.opacity) } else { pinnedBar(wallet).hidden() }
-                }
-                .animation(.easeOut(duration: 0.15), value: pinned)
+                // Always laid out so its pill row can be measured; hidden (also from VoiceOver) until
+                // pinned. Only the overlay follows the pinned state, so scrolling doesn't rebuild the Wallet.
+                PinnedOverlay(scroll: scroll, enabled: !wallet.cards.isEmpty) { pinnedBar(wallet) }
                 .away(screenAway, drift: -drift, fades: reduceMotion)
                 .blur(radius: screenAway && !reduceMotion ? 12 : 0)
             }
@@ -365,7 +359,7 @@ struct WalletView: View {
                     .font(.footnote.weight(.medium)).foregroundStyle(Theme.secondaryText).monospacedDigit()
             }
             pills(w)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { pinnedPillsTop = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { [scroll] in scroll.pinnedPillsTop = $0 }
         }
         .padding(.horizontal, Theme.gutter)
         // Kept just clear of the status bar: a scroll view touching the safe area's edge stretches up
@@ -540,11 +534,16 @@ struct WalletView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 24)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius)).padding(.top, 10)
         }
-        ForEach(groups) { group in
-            SectionHeader(title: DayGroup.label(for: group.day, today: w.today), trailing: MoneyFormat.transaction(group.net))
-            RowGroup {
-                ForEach(group.transactions) { t in
-                    NavigationLink(value: t) { TransactionRow(transaction: t, card: w.card(for: t)) }.buttonStyle(.plain)
+        // Lazy: only the days near the screen exist. A real account has a thousand or more
+        // transactions; building, hit-testing and drawing every row made scrolling lag. (Only the
+        // list is lazy: the summary, cards and filters above stay ordinary views.)
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                SectionHeader(title: DayGroup.label(for: group.day, today: w.today), trailing: MoneyFormat.transaction(group.net))
+                RowGroup {
+                    ForEach(group.transactions) { t in
+                        NavigationLink(value: t) { TransactionRow(transaction: t, card: w.card(for: t)) }.buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -689,6 +688,33 @@ private struct RaisedCards: View {
 final class WalletScroll {
     var offset: CGFloat = 0
     var stackTop: CGFloat?
+    /// Where the scrolling filter row and the pinned bar's row are on screen. They change on every
+    /// scroll frame, so they're kept out of view of SwiftUI; only `pinned` is watched.
+    @ObservationIgnored var pillsTop: CGFloat = .infinity { didSet { updatePinned() } }
+    @ObservationIgnored var pinnedPillsTop: CGFloat = 0 { didSet { updatePinned() } }
+    /// The filters have scrolled up to the top and stay pinned there.
+    private(set) var pinned = false
+
+    private func updatePinned() {
+        let now = WalletHeader.isPinned(pillsTop: pillsTop, pinnedPillsTop: pinnedPillsTop)
+        if now != pinned { pinned = now }   // only a real change reaches the screen
+    }
+}
+
+/// The pinned filter bar, shown once the filters reach the top. Reads only `pinned`, so it changes
+/// when the filters pin or unpin, not on every scroll frame.
+private struct PinnedOverlay<Bar: View>: View {
+    let scroll: WalletScroll
+    let enabled: Bool
+    @ViewBuilder let bar: () -> Bar
+
+    var body: some View {
+        let pinned = enabled && scroll.pinned
+        Group {
+            if pinned { bar().transition(.opacity) } else { bar().hidden() }
+        }
+        .animation(.easeOut(duration: 0.15), value: pinned)
+    }
 }
 
 /// The nature scene, held still and blurred as the Wallet scrolls up (like the system's blur under

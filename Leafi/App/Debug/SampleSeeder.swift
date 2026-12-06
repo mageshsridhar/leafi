@@ -8,6 +8,9 @@ enum SampleSeeder {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SampleData") }
     /// `-NeedsAttention` also flags one bank as needing a new login, for screenshots.
     static var flagsAttention: Bool { ProcessInfo.processInfo.arguments.contains("-NeedsAttention") }
+    /// `-SampleHistory` adds two years of everyday spending (about 1,250 more transactions), to
+    /// check the app with as much data as a real account has.
+    static var addsHistory: Bool { ProcessInfo.processInfo.arguments.contains("-SampleHistory") }
 
     static func seed(_ context: ModelContext, today: LocalDate) throws {
         guard try context.fetchCount(FetchDescriptor<PlaidItemRecord>()) == 0 else { return }
@@ -56,6 +59,13 @@ enum SampleSeeder {
             ("Rent", "1850.00", .rentAndUtilities, "debit", 1),
         ]
         for p in plan { add(p.0, p.1, p.2, p.3, day: p.4, in: month, pending: p.0 == "Starbucks" && p.4 == today.day) }
+        if addsHistory {
+            var m = last
+            for _ in 0..<24 {
+                for p in plan { add(p.0, p.1, p.2, p.3, day: p.4, in: m); add(p.0, p.1, p.2, p.3, day: min(28, p.4 + 3), in: m) }
+                m = m.previous
+            }
+        }
         add("Payroll", "-2940.00", .income, "debit", day: 7, in: month)
         add("Payroll", "-2940.00", .income, "debit", day: 21, in: month)
         add("Card Payment", "1200.00", .loanPayments, "debit", day: 12, in: month)
