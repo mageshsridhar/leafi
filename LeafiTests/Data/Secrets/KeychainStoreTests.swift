@@ -34,4 +34,14 @@ struct KeychainStoreTests {
         #expect(SecretKey.plaidClientID(.production).account == "plaid.production.clientID")
         #expect(SecretKey.plaidSecret(.sandbox).account == "plaid.sandbox.secret")
     }
+
+    /// Lists the banks whose access keys are saved (for rebuilding lost connections).
+    @Test func listsSavedAccessKeys() async throws {
+        try await store.save("access-sandbox-1", for: .accessToken(itemID: "item-1"))
+        try await store.save("access-sandbox-2", for: .accessToken(itemID: "item-2"))
+        try await store.save("client", for: .plaidClientID(.sandbox))
+        #expect(try await store.accessTokenItemIDs().sorted() == ["item-1", "item-2"])
+        try await store.delete(.accessToken(itemID: "item-1"))
+        #expect(try await store.accessTokenItemIDs() == ["item-2"])
+    }
 }
