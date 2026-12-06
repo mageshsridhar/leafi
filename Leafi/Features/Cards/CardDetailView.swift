@@ -48,11 +48,14 @@ struct CardDetailView: View {
                     if contentShown {
                         VStack(alignment: .leading, spacing: 0) {
                             summary(model, month: today.monthKey).padding(.top, 12)
-                            ForEach(model.dayGroups) { group in
-                                SectionHeader(title: DayGroup.label(for: group.day, today: today), trailing: MoneyFormat.transaction(group.net))
-                                RowGroup {
-                                    ForEach(group.transactions) { t in
-                                        NavigationLink(value: t) { TransactionRow(transaction: t, card: nil) }.buttonStyle(.plain)
+                            // Lazy, like the Wallet's list: one real card can have hundreds of transactions.
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(model.dayGroups) { group in
+                                    SectionHeader(title: DayGroup.label(for: group.day, today: today), trailing: MoneyFormat.transaction(group.net))
+                                    RowGroup {
+                                        ForEach(group.transactions) { t in
+                                            NavigationLink(value: t) { TransactionRow(transaction: t, card: nil) }.buttonStyle(.plain)
+                                        }
                                     }
                                 }
                             }
