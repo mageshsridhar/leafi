@@ -37,7 +37,7 @@ enum LeafiStore {
     /// Removes a store file and its SQLite side files.
     static func deleteFiles(at url: URL) {
         for suffix in ["", "-shm", "-wal"] {
-            try? FileManager.default.removeItem(at: URL(filePath: url.path() + suffix))
+            try? FileManager.default.removeItem(at: URL(filePath: CompleteFileProtection.fileSystemPath(url) + suffix))
         }
     }
 }
