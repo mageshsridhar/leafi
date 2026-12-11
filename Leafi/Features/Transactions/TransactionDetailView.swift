@@ -4,16 +4,15 @@ import SwiftUI
 struct TransactionDetailView: View {
     @Environment(AppModel.self) private var app
     let transactionID: String
-    @State private var note = ""
     @State private var confirmingDelete = false
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var noteFocused: Bool
 
     var body: some View {
         let _ = app.revision
-        if let t = transaction {
-            let card = (try? app.ledger.cards())?.first { $0.id == t.accountID }
+        if let t = try? app.ledger.transaction(id: transactionID) {
+            let card = app.cachedCardsList().first { $0.id == t.accountID }
             let today = LocalDate(.now, calendar: .current)
+            let location = try? app.ledger.transactionLocation(id: transactionID)
             ScrollView {
                 VStack(spacing: 10) {
                     header(t, card: card, today: today)
@@ -30,7 +29,9 @@ struct TransactionDetailView: View {
                             Toggle("Exclude from budgets", isOn: Binding(get: { t.isExcludedFromBudgets }, set: { value in edit { try app.ledger.setExcluded(value, forTransaction: t.id) } }))
                                 .padding(.vertical, 6).tint(Theme.positive)
                         }
-                        noteRow(t)
+                        NoteEditorRow(transactionID: t.id, savedNote: t.note ?? "") { updated in
+                            edit { try app.ledger.setNote(updated, forTransaction: t.id) }
+                        }
                     }
                     if t.isManual {
                         Button("Delete expense", role: .destructive) { confirmingDelete = true }
@@ -42,7 +43,6 @@ struct TransactionDetailView: View {
             }
             .background(Theme.background)
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { note = t.note ?? "" }
             .background {
                 Color.clear
                     .alert("Delete this expense?", isPresented: $confirmingDelete) {
@@ -58,15 +58,6 @@ struct TransactionDetailView: View {
         } else {
             ContentUnavailableView("Transaction not found", systemImage: "questionmark")
         }
-    }
-
-    private var transaction: CardTransaction? { (try? app.ledger.transactions())?.first { $0.id == transactionID } }
-
-    private var location: String? {
-        let id = transactionID
-        guard let r = try? app.context.fetch(.init(predicate: #Predicate<TransactionRecord> { $0.transactionID == id })).first else { return nil }
-        let parts = [r.city, r.region].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     // T-1
@@ -102,10 +93,9 @@ struct TransactionDetailView: View {
 
     // T-4
     private func impact(_ t: CardTransaction, today: LocalDate) -> BudgetImpact? {
-        let cards = (try? app.ledger.cards()) ?? []
-        let book = BudgetBook(plans: (try? app.ledger.budgetPlans()) ?? [], transactions: (try? app.ledger.transactions()) ?? [],
-                              excludedAccounts: Set(cards.filter { !$0.countsTowardBudgets }.map(\.id)), today: today)
-        guard !t.isExcludedFromBudgets, let status = book.status(for: t.category, in: t.effectiveDate.monthKey) else { return nil }
+        guard !t.isExcludedFromBudgets else { return nil }
+        let book = app.budgetBook(today: today)
+        guard let status = book.status(for: t.category, in: t.effectiveDate.monthKey) else { return nil }
         return BudgetImpact(amount: t.amount, status: status)
     }
 
@@ -135,27 +125,6 @@ struct TransactionDetailView: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
     }
 
-    // T-6
-    private func noteRow(_ t: CardTransaction) -> some View {
-        HStack {
-            Text("Note")
-            TextField("Add a note", text: $note, axis: .vertical)
-                .multilineTextAlignment(.trailing).foregroundStyle(Theme.secondaryText)
-                .focused($noteFocused)
-                .onChange(of: note) { _, new in if new.count > Ledger.noteLimit { note = String(new.prefix(Ledger.noteLimit)) } }
-                .onSubmit { saveNote(t) }
-                .onChange(of: noteFocused) { _, focused in if !focused { saveNote(t) } }
-                // Leaving with Back while typing doesn't end editing first, so save on the way out too.
-                .onDisappear { saveNote(t) }
-        }
-        .padding(.vertical, 10)
-    }
-
-    private func saveNote(_ t: CardTransaction) {
-        guard note != (t.note ?? "") else { return }
-        edit { try app.ledger.setNote(note, forTransaction: t.id) }
-    }
-
     private func row<Trailing: View>(_ title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack { Text(title).foregroundStyle(.primary); Spacer(); trailing() }.padding(.vertical, 11)
     }
@@ -163,6 +132,42 @@ struct TransactionDetailView: View {
     private func edit(_ change: () throws -> Void) {
         try? change()
         app.didEdit()
+    }
+}
+
+/// Isolated note editor so typing each character never re-evaluates `TransactionDetailView.body`.
+private struct NoteEditorRow: View {
+    let transactionID: String
+    let savedNote: String
+    let onCommit: (String) -> Void
+    @State private var note = ""
+    @State private var initialized = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Text("Note")
+            TextField("Add a note", text: $note, axis: .vertical)
+                .multilineTextAlignment(.trailing).foregroundStyle(Theme.secondaryText)
+                .focused($focused)
+                .onChange(of: note) { _, new in if new.count > Ledger.noteLimit { note = String(new.prefix(Ledger.noteLimit)) } }
+                .onSubmit { commit() }
+                .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+                // Leaving with Back while typing doesn't end editing first, so save on the way out too.
+                .onDisappear { commit() }
+        }
+        .padding(.vertical, 10)
+        .onAppear {
+            if !initialized { note = savedNote; initialized = true }
+        }
+        .onChange(of: savedNote) { _, new in
+            if !focused { note = new }
+        }
+    }
+
+    private func commit() {
+        guard initialized, note != savedNote else { return }
+        onCommit(note)
     }
 }
 

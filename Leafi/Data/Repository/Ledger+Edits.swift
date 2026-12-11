@@ -50,7 +50,15 @@ extension Ledger {
     /// Saves the Wallet stack's order, back to front, in each card's sort order (which backups
     /// already carry).
     func setCardOrder(_ cardIDs: [String]) throws {
-        for (index, id) in cardIDs.enumerated() { try settings(for: id).sortOrder = index }
+        guard !cardIDs.isEmpty else { return }
+        let existingRecords = try context.fetch(FetchDescriptor<CardSettingsRecord>(predicate: #Predicate { cardIDs.contains($0.accountID) }))
+        var byID: [String: CardSettingsRecord] = [:]
+        byID.reserveCapacity(existingRecords.count)
+        for r in existingRecords { byID[r.accountID] = r }
+        for (index, id) in cardIDs.enumerated() {
+            let record = byID[id] ?? insert(CardSettingsRecord(accountID: id))
+            record.sortOrder = index
+        }
         try context.save()
     }
 
@@ -92,6 +100,24 @@ extension Ledger {
 
     func setStreamHidden(_ hidden: Bool, for streamID: String) throws {
         try streamEdit(for: streamID).isHidden = hidden
+        try context.save()
+    }
+
+    /// Cancels or resumes a recurring payment. Canceled streams stop counting toward totals,
+    /// upcoming bills, alerts, and manual auto-posting; resuming a lapsed manual stream advances
+    /// its next date past `today` so missed months aren't backfilled.
+    func setStreamCanceled(_ canceled: Bool, for streamID: String,
+                           today: LocalDate = LocalDate(.now, calendar: .current)) throws {
+        try streamEdit(for: streamID).isHidden = canceled
+        if !canceled && streamID.hasPrefix(RecurringStream.manualPrefix) {
+            if let record = try existing(RecurringStreamRecord.self, #Predicate { $0.streamID == streamID }),
+               let nextString = record.predictedNextDate,
+               let nextDate = LocalDate(nextString),
+               nextDate <= today {
+                let frequency = RecurringFrequency(rawValue: record.frequency) ?? .monthly
+                record.predictedNextDate = frequency.firstDateAfter(today, startingFrom: nextDate).isoString
+            }
+        }
         try context.save()
     }
 

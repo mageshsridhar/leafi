@@ -30,7 +30,17 @@ enum BannerPalette {
         }
     }
 
-    static func colors(for health: BudgetHealth) -> [Color] { hexes(for: health).map { Color(hex: $0) } }
+    private static let onTrackColors = hexes(for: .onTrack).map { Color(hex: $0) }
+    private static let spendingFastColors = hexes(for: .spendingFast).map { Color(hex: $0) }
+    private static let overColors = hexes(for: .over).map { Color(hex: $0) }
+
+    static func colors(for health: BudgetHealth) -> [Color] {
+        switch health {
+        case .onTrack: onTrackColors
+        case .spendingFast: spendingFastColors
+        case .over: overColors
+        }
+    }
 }
 
 /// The animated health-colored banner behind Wallet, Budgets, Analytics and Budget detail (V-5 to V-11).
@@ -42,11 +52,12 @@ struct GradientBanner: View {
 
     var body: some View {
         let animate = !reduceMotion && isVisible && scenePhase == .active
-        // Full display rate (up to 120 Hz) so the drift is smooth.
-        TimelineView(.animation(paused: !animate)) { context in
+        let colors = BannerPalette.colors(for: health)
+        // 30 Hz is visually identical for a 24 s drift while cutting GPU wakeups by 4× on ProMotion.
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animate)) { context in
             MeshGradient(width: 3, height: 3,
                          points: BannerMesh.points(at: animate ? context.date.timeIntervalSinceReferenceDate : nil),
-                         colors: BannerPalette.colors(for: health))
+                         colors: colors)
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 1.2), value: health)
         .overlay(Grain().opacity(0.10).blendMode(.overlay))
@@ -56,20 +67,33 @@ struct GradientBanner: View {
     }
 }
 
-/// A fine dot texture that keeps large gradients from banding.
+/// A fine dot texture that keeps large gradients from banding — pre-rendered once as a tiny tile
+/// instead of drawing ~38,000 individual ellipses on the CPU.
 private struct Grain: View {
-    var body: some View {
-        Canvas { context, size in
+    private static let tile: UIImage = {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 12), format: format)
+        return renderer.image { ctx in
+            UIColor.black.setFill()
             var y: CGFloat = 0
-            while y < size.height {
+            while y < 12 {
                 var x: CGFloat = 0
-                while x < size.width {
-                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1, height: 1)), with: .color(.black))
+                while x < 12 {
+                    ctx.cgContext.fillEllipse(in: CGRect(x: x, y: y, width: 1, height: 1))
                     x += 3
                 }
                 y += 3
             }
         }
+    }()
+
+    var body: some View {
+        Image(uiImage: Self.tile)
+            .resizable(resizingMode: .tile)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

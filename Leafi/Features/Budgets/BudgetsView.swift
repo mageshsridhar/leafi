@@ -9,10 +9,8 @@ struct BudgetsView: View {
     var body: some View {
         let _ = app.revision
         let today = LocalDate(.now, calendar: .current)
-        let cards = (try? app.ledger.cards()) ?? []
-        let plans = (try? app.ledger.budgetPlans()) ?? []
-        let book = BudgetBook(plans: plans, transactions: (try? app.ledger.transactions()) ?? [],
-                              excludedAccounts: Set(cards.filter { !$0.countsTowardBudgets }.map(\.id)), today: today)
+        let plans = app.cachedBudgetPlans()
+        let book = app.budgetBook(today: today)
         let statuses = book.statuses(in: month).sorted { $0.category.displayName < $1.category.displayName }
         let totals = BudgetCalculator.overall(statuses)
         let loading = app.isFirstLoad && plans.isEmpty
@@ -76,8 +74,8 @@ struct BudgetsView: View {
                 }
             }
             .padding(.top, 10)
-            SegmentedBar(segments: statuses.map { .init(color: .white.opacity(0.92), weight: max(0, NSDecimalNumber(decimal: $0.spent).doubleValue)) }
-                         + [.init(color: .white.opacity(0.28), weight: max(0, NSDecimalNumber(decimal: totals.left).doubleValue))])
+            SegmentedBar(segments: statuses.map { .init(id: $0.category.rawValue, color: .white.opacity(0.92), weight: max(0, NSDecimalNumber(decimal: $0.spent).doubleValue)) }
+                         + [.init(id: "left", color: .white.opacity(0.28), weight: max(0, NSDecimalNumber(decimal: totals.left).doubleValue))])
                 .padding(.top, 8)
             if let chip = RolloverChip.text(for: totals.carriedIn) {
                 GlassPill(text: "\(chip) rolled in from \(month.previous.name)").padding(.top, 8)

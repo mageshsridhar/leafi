@@ -77,7 +77,9 @@ final class LinkService {
         guard let accessToken = try await secrets.read(.accessToken(itemID: itemID)) else { throw LinkError.missingAccessToken }
         let token = try await plaid.createLinkToken(updating: accessToken)
         guard try await runSheet(token) else { return }
-        let item = try context.fetch(FetchDescriptor<PlaidItemRecord>(predicate: #Predicate { $0.itemID == itemID })).first
+        var desc = FetchDescriptor<PlaidItemRecord>(predicate: #Predicate { $0.itemID == itemID })
+        desc.fetchLimit = 1
+        let item = try context.fetch(desc).first
         item?.needsAttention = false
         try context.save()
     }

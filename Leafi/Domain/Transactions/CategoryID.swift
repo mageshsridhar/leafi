@@ -26,4 +26,12 @@ struct CategoryID: RawRepresentable, Hashable, Codable, Sendable {
 
     /// Money moving between your own accounts, card payments and pay: never "spending" (BR-1).
     static let nonSpending: Set<CategoryID> = [.income, .transferIn, .transferOut, .loanPayments]
+
+    /// Fast spending check without hashing into `Set<CategoryID>` in hot loops.
+    var isSpending: Bool {
+        switch rawValue {
+        case "INCOME", "TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS": false
+        default: true
+        }
+    }
 }

@@ -19,15 +19,24 @@ struct CardColorSheet: View {
     let card: Card
     let bankColor: String?
     @State private var nickname = ""
+    @State private var initialNickname = ""
+    @State private var originalName = ""
+    @State private var selectedColorHex = ""
+    @State private var initialColorHex = ""
+    @State private var loaded = false
+    @State private var removed = false
     @State private var confirmingRemove = false
+    @State private var showingImport = false
     var onRemoved: () -> Void = {}
 
     var body: some View {
-        let _ = app.revision
-        let current = (try? app.ledger.cards())?.first { $0.id == card.id } ?? card
-        let original = (try? app.ledger.originalName(for: card.id)) ?? current.name
-        var preview = current
-        let _ = preview.name = CardNaming.preview(typed: nickname, original: original)
+        let resolvedOriginal = originalName.isEmpty ? card.name : originalName
+        let resolvedColor = selectedColorHex.isEmpty ? card.colorHex : selectedColorHex
+        var preview = card
+        let _ = {
+            preview.name = CardNaming.preview(typed: nickname, original: resolvedOriginal)
+            preview.colorHex = resolvedColor
+        }()
         NavigationStack {
             Form {
                 Section {
@@ -39,34 +48,45 @@ struct CardColorSheet: View {
                 }
                 // Up top, so it's on screen even when the sheet opens at half height.
                 Section {
-                    TextField(original, text: $nickname)
+                    TextField(resolvedOriginal, text: $nickname)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
-                        .onSubmit { saveName() }
+                        .onSubmit { commitChanges() }
                         .onChange(of: nickname) { _, new in if new.count > CardNaming.limit { nickname = String(new.prefix(CardNaming.limit)) } }
                 } header: {
                     Text("Name")
                 } footer: {
-                    Text("Leave it empty to use \(original).")
+                    Text("Leave it empty to use \(resolvedOriginal).")
                 }
                 Section("Color") {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 12) {
                             ForEach(CardColorChoices.options(bankColor: bankColor), id: \.self) { hex in
-                                Button { setColor(hex) } label: {
+                                Button { selectedColorHex = hex } label: {
                                     Circle().fill(Color(hex: hex)).frame(width: 34, height: 34)
                                         .overlay(Circle().strokeBorder(.black.opacity(CardStyle(hex: hex).needsOutline ? 0.2 : 0), lineWidth: 0.5))
                                         .padding(3)
-                                        .overlay(Circle().strokeBorder(hex.caseInsensitiveCompare(current.colorHex) == .orderedSame ? Theme.accent : .clear, lineWidth: 2.5))
+                                        .overlay(Circle().strokeBorder(hex.caseInsensitiveCompare(resolvedColor) == .orderedSame ? Theme.accent : .clear, lineWidth: 2.5))
                                 }
                                 .accessibilityLabel(hex == bankColor ? "Bank color" : "Color \(hex)")
                             }
                         }
                         .padding(.vertical, 4)
                     }
-                    ColorPicker("Custom color", selection: Binding(get: { Color(hex: current.colorHex) },
-                                                                   set: { setColor(HexColor.hexString(from: $0)) }),
+                    // Buffer live ColorPicker drags in local @State; persist once on Done/dismiss
+                    // instead of writing to SQLite + bumping app.revision at 60–120 Hz.
+                    ColorPicker("Custom color", selection: Binding(get: { Color(hex: resolvedColor) },
+                                                                   set: { selectedColorHex = HexColor.hexString(from: $0) }),
                                 supportsOpacity: false)
+                }
+                Section {
+                    Button {
+                        showingImport = true
+                    } label: {
+                        Label("Import transactions (CSV)", systemImage: "square.and.arrow.down")
+                    }
+                } footer: {
+                    Text("Import past transactions from a bank CSV onto this card. Duplicates are skipped automatically and bank sync won't overwrite them.")
                 }
                 Section {
                     Button("Remove card", role: .destructive) { confirmingRemove = true }
@@ -75,18 +95,31 @@ struct CardColorSheet: View {
             .navigationTitle("Card").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button("Done") {
-                    saveName()
+                    commitChanges()
                     dismiss()
                 }
             }
-            // Only a real nickname fills the field; otherwise it's empty with the original as placeholder.
-            .onAppear { nickname = current.name == original ? "" : current.name }
-            // Swiping the sheet away keeps the name too.
-            .onDisappear { saveName() }
+            .onAppear {
+                guard !loaded else { return }
+                loaded = true
+                let current = app.cachedCardsList().first { $0.id == card.id } ?? card
+                let original = (try? app.ledger.originalName(for: card.id)) ?? current.name
+                originalName = original
+                let initialNick = current.name == original ? "" : current.name
+                nickname = initialNick
+                initialNickname = initialNick
+                selectedColorHex = current.colorHex
+                initialColorHex = current.colorHex
+            }
+            // Swiping the sheet away keeps edits too.
+            .onDisappear { commitChanges() }
+            .sheet(isPresented: $showingImport) {
+                ImportTransactionsSheet(card: card)
+            }
             .background {
                 // Alert buttons take their color from the presenting view: keep Cancel neutral (destructive stays red).
                 Color.clear
-                    .alert("Remove \(current.name)?", isPresented: $confirmingRemove) {
+                    .alert("Remove \(preview.name)?", isPresented: $confirmingRemove) {
                         Button("Remove card", role: .destructive) { Task { await remove() } }
                         Button("Cancel", role: .cancel) {}
                     } message: { Text(removeMessage) }
@@ -95,11 +128,22 @@ struct CardColorSheet: View {
         }
     }
 
-    /// PL-8 warning, including other cards from the same bank login.
-    private func saveName() {
+    private func commitChanges() {
+        guard loaded, !removed else { return }
+        let nickChanged = nickname != initialNickname
+        let colorChanged = selectedColorHex.caseInsensitiveCompare(initialColorHex) != .orderedSame
+        guard nickChanged || colorChanged else { return }
         // After "Remove card" the sheet closes too: don't bring back settings for a card that's gone.
         guard (try? app.ledger.originalName(for: card.id)) != nil else { return }
-        save { try app.ledger.setNickname(nickname, for: card.id) }
+        if nickChanged {
+            try? app.ledger.setNickname(nickname, for: card.id)
+            initialNickname = nickname
+        }
+        if colorChanged {
+            try? app.ledger.setCardColor(selectedColorHex == bankColor ? nil : selectedColorHex, for: card.id)
+            initialColorHex = selectedColorHex
+        }
+        app.didEdit()
     }
 
     private var removeMessage: String {
@@ -110,24 +154,15 @@ struct CardColorSheet: View {
     }
 
     private func remove() async {
+        removed = true
         if card.isManual {
             try? app.ledger.removeManualCard(card.id)
         } else {
-            guard let plaid = await app.plaidClient() else { return }
+            guard let plaid = await app.plaidClient() else { removed = false; return }
             try? await BankRemoval(context: app.context, plaid: plaid, secrets: app.secrets).remove(itemID: card.itemID)
         }
         app.didEdit()
         dismiss()
         onRemoved()
-    }
-
-    private func setColor(_ hex: String) {
-        // Choosing the bank color clears the override so the card follows the bank again.
-        save { try app.ledger.setCardColor(hex == bankColor ? nil : hex, for: card.id) }
-    }
-
-    private func save(_ change: () throws -> Void) {
-        try? change()
-        app.didEdit()
     }
 }

@@ -37,17 +37,12 @@ enum Upcoming {
         day == today ? "Today" : weekdayName(day)
     }
 
-    private static let calendar: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "UTC")!
-        c.locale = Locale(identifier: "en_US")
-        return c
-    }()
+    private static let shortWeekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
-    private static func date(_ d: LocalDate) -> Date { calendar.date(from: DateComponents(year: d.year, month: d.month, day: d.day))! }
-    private static func dayNumber(_ d: LocalDate) -> Int { Int(date(d).timeIntervalSince1970 / 86_400) }
-    private static func weekday(_ d: LocalDate) -> Int { (calendar.component(.weekday, from: date(d)) + 5) % 7 + 1 }
-    private static func weekdayName(_ d: LocalDate) -> String { calendar.shortWeekdaySymbols[calendar.component(.weekday, from: date(d)) - 1] }
+    private static func dayNumber(_ d: LocalDate) -> Int { d.daysSinceEpoch }
+    /// Monday = 1 … Sunday = 7.
+    private static func weekday(_ d: LocalDate) -> Int { (d.weekdaySundayZero + 6) % 7 + 1 }
+    private static func weekdayName(_ d: LocalDate) -> String { shortWeekdayNames[d.weekdaySundayZero] }
 }
 
 /// Navigation value for opening the Recurring page.

@@ -75,6 +75,21 @@ final class NatureLayerView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            timer?.invalidate()
+            timer = nil
+        } else if running && timer == nil {
+            scheduleFalls()
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scheduleFalls() }
+            }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
@@ -138,19 +153,29 @@ final class NatureLayerView: UIView {
 
         if theme.showsStars { addStars(layout) }
         if theme.showsMoon { addMoon(layout) }
-        if theme.showsClouds { addClouds(layout) }
+        if theme.showsClouds { addClouds(layout, scale: scale) }
         let clusters = ClusterImages.images(theme, scale: scale)
         addClusters(clusters, front: false, layout: layout, scale: scale)
-        addWood(layout)
+        addWood(layout, scale: scale)
         addClusters(clusters, front: true, layout: layout, scale: scale)
         addLooseLeaves(layout, scale: scale)
         CATransaction.commit()
     }
 
-    private func addClouds(_ layout: NatureLayout) {
+    /// Pre-renders each cloud into a static CGImage-backed layer so Core Animation drifts flat
+    /// bitmaps without 4 continuous offscreen `CAShapeLayer` mask passes.
+    private func addClouds(_ layout: NatureLayout, scale: CGFloat) {
         let s = layout.sx
         let squash = layout.cloudSquash
         let width = layout.size.width
+        let tint = UIColor(Color(hex: theme.cloud))
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let cgColors = [tint.withAlphaComponent(theme.cloudOpacity.top).cgColor,
+                        tint.withAlphaComponent(theme.cloudOpacity.middle).cgColor,
+                        tint.withAlphaComponent(0).cgColor] as CFArray
+        let locations: [CGFloat] = [0, 0.45, 1]
+        guard let cgGradient = CGGradient(colorsSpace: colorSpace, colors: cgColors, locations: locations) else { return }
+
         let groups: [([NatureArt.Cloud], (CGFloat, CGFloat) -> CGPoint, Double, Double)] = [
             (NatureArt.leftClouds, { x, y in CGPoint(x: x * s * squash, y: layout.cloudTop + y * s) }, 40, 0),
             (NatureArt.rightClouds, { x, y in CGPoint(x: width - (390 - x) * s * squash, y: layout.cloudTop + y * s) }, 47, 1),
@@ -158,23 +183,28 @@ final class NatureLayerView: UIView {
         for (index, (clouds, map, period, phase)) in groups.enumerated() {
             for cloud in clouds {
                 let path = cloud.path(map)
-                let box = path.boundingRect
-                let gradient = CAGradientLayer()
-                gradient.frame = box
-                let tint = UIColor(Color(hex: theme.cloud))
-                gradient.colors = [tint.withAlphaComponent(theme.cloudOpacity.top).cgColor,
-                                   tint.withAlphaComponent(theme.cloudOpacity.middle).cgColor,
-                                   tint.withAlphaComponent(0).cgColor]
-                gradient.locations = [0, 0.45, 1]
-                let mask = CAShapeLayer()
-                mask.path = path.applying(CGAffineTransform(translationX: -box.minX, y: -box.minY)).cgPath
-                gradient.mask = mask
-                gradient.opacity = Float(cloud.opacity)
+                let box = path.boundingRect.integral
+                guard box.width > 0 && box.height > 0 else { continue }
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = scale
+                format.opaque = false
+                let bitmap = UIGraphicsImageRenderer(size: box.size, format: format).image { ctx in
+                    let cg = ctx.cgContext
+                    cg.addPath(path.applying(CGAffineTransform(translationX: -box.minX, y: -box.minY)).cgPath)
+                    cg.clip()
+                    cg.drawLinearGradient(cgGradient, start: .zero, end: CGPoint(x: 0, y: box.height), options: [])
+                }.cgImage
+
+                let layer = CALayer()
+                layer.frame = box
+                layer.contents = bitmap
+                layer.contentsScale = scale
+                layer.opacity = Float(cloud.opacity)
                 // Drift: ±6 pt, left and right on their own slow rhythms (the right ones mirrored).
                 let amplitude: CGFloat = index == 0 ? 6 : -6
-                gradient.add(sway("transform.translation.x", from: -amplitude, to: amplitude,
-                                  period: period, phase: phase), forKey: "drift")
-                scene.addSublayer(gradient)
+                layer.add(sway("transform.translation.x", from: -amplitude, to: amplitude,
+                               period: period, phase: phase), forKey: "drift")
+                scene.addSublayer(layer)
             }
         }
     }
@@ -206,7 +236,9 @@ final class NatureLayerView: UIView {
         let disc = CGPath(ellipseIn: CGRect(x: -radius, y: -radius, width: radius * 2, height: radius * 2), transform: nil)
         let bite = CGPath(ellipseIn: CGRect(x: -radius + 7, y: -radius - 4, width: radius * 2, height: radius * 2), transform: nil)
         let moon = CAShapeLayer()
-        moon.path = disc.subtracting(bite)
+        let crescent = disc.subtracting(bite)
+        moon.path = crescent
+        moon.shadowPath = crescent
         moon.fillColor = UIColor(Color(hex: "#F4EBCB")).cgColor
         moon.shadowColor = moon.fillColor
         moon.shadowRadius = 10
@@ -233,18 +265,34 @@ final class NatureLayerView: UIView {
         }
     }
 
-    private func addWood(_ layout: NatureLayout) {
-        let gradient = CAGradientLayer()
-        gradient.frame = CGRect(origin: .zero, size: layout.size)
-        gradient.colors = theme.wood.map { UIColor(Color(hex: $0)).cgColor }
+    /// Pre-renders the branch into a tightly cropped static `CGImage` layer instead of a
+    /// full-screen `CAGradientLayer` with an offscreen `CAShapeLayer` mask.
+    private func addWood(_ layout: NatureLayout, scale: CGFloat) {
+        let transformed = BranchArt.path.applying(layout.branchTransform)
+        let box = transformed.boundingRect.integral
+        guard box.width > 0 && box.height > 0 else { return }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let cgColors = theme.wood.map { UIColor(Color(hex: $0)).cgColor } as CFArray
+        guard let cgGradient = CGGradient(colorsSpace: colorSpace, colors: cgColors, locations: nil) else { return }
         let start = layout.branchPoint(0, 27)
         let end = layout.branchPoint(390, 297)
-        gradient.startPoint = CGPoint(x: start.x / layout.size.width, y: start.y / layout.size.height)
-        gradient.endPoint = CGPoint(x: end.x / layout.size.width, y: end.y / layout.size.height)
-        let mask = CAShapeLayer()
-        mask.path = BranchArt.path.applying(layout.branchTransform).cgPath
-        gradient.mask = mask
-        scene.addSublayer(gradient)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        let bitmap = UIGraphicsImageRenderer(size: box.size, format: format).image { ctx in
+            let cg = ctx.cgContext
+            cg.translateBy(x: -box.minX, y: -box.minY)
+            cg.addPath(transformed.cgPath)
+            cg.clip()
+            cg.drawLinearGradient(cgGradient, start: start, end: end, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }.cgImage
+
+        let layer = CALayer()
+        layer.frame = box
+        layer.contents = bitmap
+        layer.contentsScale = scale
+        scene.addSublayer(layer)
     }
 
     private func addLooseLeaves(_ layout: NatureLayout, scale: CGFloat) {

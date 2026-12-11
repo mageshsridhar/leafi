@@ -11,12 +11,11 @@ struct BudgetDetailView: View {
     var body: some View {
         let _ = app.revision
         let today = LocalDate(.now, calendar: .current)
-        let cards = (try? app.ledger.cards()) ?? []
-        let transactions = (try? app.ledger.transactions()) ?? []
-        let plans = (try? app.ledger.budgetPlans()) ?? []
-        let book = BudgetBook(plans: plans, transactions: transactions,
-                              excludedAccounts: Set(cards.filter { !$0.countsTowardBudgets }.map(\.id)), today: today)
+        let data = app.snapshot()
+        let plans = app.cachedBudgetPlans()
+        let book = app.budgetBook(today: today)
         if let status = book.status(for: category, in: month), let plan = plans.first(where: { $0.category == category }) {
+            let cardsByID = Dictionary(uniqueKeysWithValues: data.cards.map { ($0.id, $0) })
             BannerScreen(health: status.health, bannerHeight: 330) {
                 header(status)
             } content: {
@@ -27,16 +26,22 @@ struct BudgetDetailView: View {
                     ForEach(RolloverMode.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                let list = transactions.filter { $0.category == category && $0.effectiveDate.monthKey == month && !$0.isExcludedFromBudgets }
+                let list = data.transactions
+                    .filter { $0.category == category && $0.effectiveDate.monthKey == month && !$0.isExcludedFromBudgets }
+                    .sorted { $0.date > $1.date }
                 SectionHeader(title: "Transactions")
                 if list.isEmpty {
                     Text("Nothing spent yet.").foregroundStyle(Theme.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 20)
                 } else {
-                    RowGroup {
-                        ForEach(list.sorted { $0.date > $1.date }) { t in
-                            NavigationLink(value: t) { TransactionRow(transaction: t, card: cards.first { $0.id == t.accountID }) }.buttonStyle(.plain)
+                    let firstID = list.first?.id
+                    LazyVStack(spacing: 0) {
+                        ForEach(list) { t in
+                            if t.id != firstID { Divider().overlay(Theme.separator) }
+                            NavigationLink(value: t) { TransactionRow(transaction: t, card: cardsByID[t.accountID]) }.buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, 16)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
                 }
             }
             .toolbar {

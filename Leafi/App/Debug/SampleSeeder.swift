@@ -25,6 +25,9 @@ enum SampleSeeder {
             context.insert(settings)
         }
         let month = today.monthKey, last = month.previous
+        var cal = Calendar.current
+        cal.timeZone = .current
+        let iso = ISO8601DateFormatter()
         var n = 0
         func add(_ merchant: String, _ amount: String, _ category: CategoryID, _ card: String, day: Int, in m: MonthKey, pending: Bool = false, note: String? = nil) {
             guard m < month || day <= today.day else { return }
@@ -34,10 +37,8 @@ enum SampleSeeder {
                                       merchantName: merchant, categoryPrimary: category.rawValue)
             t.isPending = pending
             // A plausible local time of day so rows show "Nov 22, 6:42 PM" like real banks that send times.
-            var cal = Calendar.current
-            cal.timeZone = .current
             if let at = cal.date(from: DateComponents(year: m.year, month: m.month, day: min(day, m.numberOfDays), hour: 8 + (n * 5) % 13, minute: (n * 17) % 60)) {
-                t.datetime = ISO8601DateFormatter().string(from: at)
+                t.datetime = iso.string(from: at)
             }
             context.insert(t)
             if let note { context.insert(TransactionEditRecord(transactionID: t.transactionID, note: note)) }

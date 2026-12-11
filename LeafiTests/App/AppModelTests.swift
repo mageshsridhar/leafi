@@ -113,4 +113,37 @@ final class AppModelTests {
         await fallback.refresh()
         #expect(plaid.cursorsSent.isEmpty)
     }
+
+    @Test func cardCountMatchesCardsWithoutLoadingTransactions() throws {
+        let m = try model()
+        #expect(m.cardCount() == 0)
+        m.context.insert(ManualCardRecord(cardID: "m1", name: "Cash", mask: nil, colorHex: "#000000"))
+        m.didEdit()
+        #expect(m.cardCount() == 1)
+    }
+
+    @Test func noopRecurringRefreshDoesNotBumpRevision() async throws {
+        let m = try model()
+        let item = PlaidItemRecord(itemID: "i", institutionID: "ins", institutionName: "Bank")
+        item.recurringFetchedAt = .now
+        m.context.insert(item)
+        try m.context.save()
+        try await secrets.save("access-1", for: .accessToken(itemID: "i"))
+        let before = m.revision
+        await m.refreshRecurringIfStale()
+        #expect(m.revision == before)
+    }
+
+    @Test func singleTransactionLookupFindsSyncedAndManualRows() throws {
+        let m = try model()
+        let tx = TransactionRecord(transactionID: "t1", accountID: "a", amount: 12, date: "2026-11-20", merchantName: "Cafe", categoryPrimary: "FOOD_AND_DRINK")
+        tx.city = "Austin"; tx.region = "TX"
+        m.context.insert(tx)
+        m.context.insert(ManualTransactionRecord(transactionID: "m1", accountID: "a", amount: 8, date: "2026-11-21", merchantName: "Bakery", categoryPrimary: "FOOD_AND_DRINK"))
+        try m.context.save()
+        #expect(try m.ledger.transaction(id: "t1")?.merchantName == "Cafe")
+        #expect(try m.ledger.transactionLocation(id: "t1") == "Austin, TX")
+        #expect(try m.ledger.transaction(id: "m1")?.isManual == true)
+        #expect(try m.ledger.transaction(id: "missing") == nil)
+    }
 }

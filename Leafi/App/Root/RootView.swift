@@ -34,13 +34,19 @@ enum RootTab: Hashable {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: RootTab = .app(.wallet)
     @State private var query = ""
     @State private var addingAccount = false
+    /// Keeps the Home tab's summary & cards collapsed while Search is active so dismissing Search
+    /// with the `X` button smoothly animates them back down instead of snapping into place.
+    @State private var homeCollapsedForSearch = false
 
     var body: some View {
         let _ = model.revision
-        let walletEmpty = AppTab.walletIsEmpty(cardCount: model.snapshot().cards.count, firstLoad: model.isFirstLoad)
+        // Short-circuit while `isFirstLoad` is true and use O(1) `cardCount()` so RootView never
+        // fetches all transactions just to decide whether the tab bar is empty.
+        let walletEmpty = model.isFirstLoad ? false : AppTab.walletIsEmpty(cardCount: model.cardCount(), firstLoad: false)
         TabView(selection: $tab) {
             ForEach(AppTab.visible(budgets: Features.budgets, walletEmpty: walletEmpty)) { tab in
                 Tab(tab.title, systemImage: tab.symbol, value: RootTab.app(tab)) { screen(for: tab) }
@@ -49,12 +55,21 @@ struct RootView: View {
             // above the keyboard. It searches the Wallet's transactions.
             if RootTab.showsSearch(walletEmpty: walletEmpty) {
                 Tab(value: RootTab.search, role: .search) {
-                    WalletView(searchText: $query, onAddAccount: { addingAccount = true })
+                    WalletView(searchText: $query, onAddAccount: openAddAccount)
                 }
             }
         }
         // If the last card goes while another tab is showing, that tab is gone: back to the Wallet.
         .onChange(of: walletEmpty) { _, empty in if empty { tab = .app(.wallet) } }
+        .onChange(of: tab) { old, new in
+            if old == .app(.wallet), new == .search {
+                // Prepare Home offscreen at the collapsed Search layout so returning from Search
+                // starts at the exact same visual state and animates back smoothly.
+                homeCollapsedForSearch = true
+            } else if new != .search {
+                homeCollapsedForSearch = false
+            }
+        }
         // On the TabView itself, so iOS sets search apart in the tab bar and turns it into the
         // glass search field above the keyboard.
         .searchable(text: $query, prompt: Text("Starbucks, 12.50, dinner"))
@@ -65,10 +80,12 @@ struct RootView: View {
         .sheet(isPresented: $addingAccount) { AddAccountSheet().presentationDetents([.medium, .large]) }
     }
 
+    private func openAddAccount() { addingAccount = true }
+
     @ViewBuilder private func screen(for tab: AppTab) -> some View {
         switch tab {
         case .wallet:
-            WalletView(onAddAccount: { addingAccount = true })
+            WalletView(externalCollapsed: homeCollapsedForSearch, isActiveTab: self.tab == .app(.wallet), onAddAccount: openAddAccount)
         case .budgets:
             BudgetsView()
         case .analytics:

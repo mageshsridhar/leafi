@@ -7,7 +7,7 @@ struct CategoryBreakdown: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SegmentedBar(segments: slices.map { .init(color: Theme.color(for: $0.category), weight: NSDecimalNumber(decimal: $0.amount).doubleValue) })
+            SegmentedBar(segments: slices.map { .init(id: $0.category.rawValue, color: Theme.color(for: $0.category), weight: NSDecimalNumber(decimal: $0.amount).doubleValue) })
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
                 ForEach(slices.prefix(4), id: \.self) { slice in
                     HStack(spacing: 6) {

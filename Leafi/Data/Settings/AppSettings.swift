@@ -19,6 +19,8 @@ final class AppSettings {
     var requireFaceID: Bool { didSet { defaults.set(requireFaceID, forKey: Key.faceID) } }
     var backgroundRefresh: Bool { didSet { defaults.set(backgroundRefresh, forKey: Key.backgroundRefresh) } }
     var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: Key.theme) } }
+    var accessibleCharts: Bool { didSet { defaults.set(accessibleCharts, forKey: Key.accessibleCharts) } }
+    var smartAlerts: Bool { didSet { defaults.set(smartAlerts, forKey: Key.smartAlerts) } }
     private var connections: [String: Int]
 
     init(defaults: UserDefaults = .standard) {
@@ -27,6 +29,8 @@ final class AppSettings {
         requireFaceID = defaults.object(forKey: Key.faceID) as? Bool ?? true
         backgroundRefresh = defaults.object(forKey: Key.backgroundRefresh) as? Bool ?? true
         theme = defaults.string(forKey: Key.theme).flatMap(AppTheme.init(rawValue:)) ?? .system
+        accessibleCharts = defaults.object(forKey: Key.accessibleCharts) as? Bool ?? false
+        smartAlerts = defaults.object(forKey: Key.smartAlerts) as? Bool ?? false
         connections = defaults.dictionary(forKey: Key.connections) as? [String: Int] ?? [:]
     }
 
@@ -44,6 +48,8 @@ final class AppSettings {
         static let faceID = "settings.requireFaceID"
         static let backgroundRefresh = "settings.backgroundRefresh"
         static let theme = "settings.theme"
+        static let accessibleCharts = "settings.accessibleCharts"
+        static let smartAlerts = "settings.smartAlerts"
         static let connections = "settings.connectionsUsed"
     }
 }

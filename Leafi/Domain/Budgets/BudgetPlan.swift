@@ -14,7 +14,16 @@ struct BudgetPlan: Hashable, Sendable {
     func mode(in month: MonthKey) -> RolloverMode { latest(modes, atOrBefore: month) ?? .rollOverAll }
 
     private func latest<V>(_ changes: [MonthKey: V], atOrBefore month: MonthKey) -> V? {
-        changes.filter { $0.key <= month }.max { $0.key < $1.key }?.value
+        var bestKey: MonthKey?
+        var bestValue: V?
+        for (k, v) in changes where k <= month {
+            if let current = bestKey {
+                if k > current { bestKey = k; bestValue = v }
+            } else {
+                bestKey = k; bestValue = v
+            }
+        }
+        return bestValue
     }
 }
 

@@ -5,6 +5,8 @@ enum RecurringFrequency: String, Codable, Sendable {
     case weekly = "WEEKLY", biweekly = "BIWEEKLY", semiMonthly = "SEMI_MONTHLY"
     case monthly = "MONTHLY", annually = "ANNUALLY", unknown = "UNKNOWN"
 
+    static let selectable: [RecurringFrequency] = [.weekly, .biweekly, .semiMonthly, .monthly, .annually]
+
     /// One payment expressed as a monthly amount. Multiplies before dividing to stay exact.
     func monthly(_ amount: Decimal) -> Decimal {
         switch self {
@@ -14,6 +16,42 @@ enum RecurringFrequency: String, Codable, Sendable {
         case .monthly, .unknown: amount
         case .annually: amount / 12
         }
+    }
+
+    /// The next occurrence strictly after `date`, clamped to valid calendar days.
+    func nextDate(after date: LocalDate) -> LocalDate {
+        switch self {
+        case .weekly:
+            return LocalDate(daysSinceEpoch: date.daysSinceEpoch + 7)
+        case .biweekly:
+            return LocalDate(daysSinceEpoch: date.daysSinceEpoch + 14)
+        case .semiMonthly:
+            if date.day <= 15 {
+                let day = min(date.day + 15, date.monthKey.numberOfDays)
+                return LocalDate(year: date.year, month: date.month, day: day)
+            } else {
+                let nextMonth = date.monthKey.next
+                let day = min(date.day - 15, nextMonth.numberOfDays)
+                return LocalDate(year: nextMonth.year, month: nextMonth.month, day: day)
+            }
+        case .monthly, .unknown:
+            let nextMonth = date.monthKey.next
+            return LocalDate(year: nextMonth.year, month: nextMonth.month, day: min(date.day, nextMonth.numberOfDays))
+        case .annually:
+            let nextMonth = MonthKey(year: date.year + 1, month: date.month)
+            return LocalDate(year: nextMonth.year, month: nextMonth.month, day: min(date.day, nextMonth.numberOfDays))
+        }
+    }
+
+    /// The first occurrence strictly after `cutoff` when repeating from `start`.
+    func firstDateAfter(_ cutoff: LocalDate, startingFrom start: LocalDate) -> LocalDate {
+        var next = nextDate(after: start)
+        while next <= cutoff {
+            let stepped = nextDate(after: next)
+            guard stepped > next else { break }
+            next = stepped
+        }
+        return next
     }
 }
 
@@ -46,6 +84,9 @@ struct RecurringStream: Identifiable, Hashable, Sendable {
     var isTracked: Bool
     /// Merchant logo from the stream's newest transaction.
     var logoURL: URL? = nil
+
+    static let manualPrefix = "manual-stream-"
+    var isManual: Bool { id.hasPrefix(Self.manualPrefix) }
 
     var monthlyAmount: Decimal { frequency.monthly(lastAmount) }
 

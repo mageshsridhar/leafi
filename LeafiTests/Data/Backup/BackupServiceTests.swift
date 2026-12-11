@@ -21,7 +21,7 @@ struct BackupServiceTests {
         try ledger.setStreamKind(.bill, for: "s1")
         try ledger.setStreamHidden(true, for: "s1")
         let cash = try ledger.addManualCard(name: "Cash", mask: "9999", colorHex: "#0D6B55")
-        _ = try ledger.addManualTransaction(cardID: cash, amount: Decimal(string: "12.50")!, merchant: "Farmers Market", category: .foodAndDrink, date: LocalDate(year: 2026, month: 11, day: 20))
+        _ = try ledger.addManualTransaction(cardID: cash, amount: Decimal(string: "12.50")!, merchant: "Farmers Market", category: .foodAndDrink, date: LocalDate(year: 2026, month: 11, day: 20), recurring: .weekly, today: LocalDate(year: 2026, month: 11, day: 20))
         let s = settings(); s.requireFaceID = false; s.theme = .dark
         return (container, s)
     }
@@ -44,10 +44,12 @@ struct BackupServiceTests {
         let stream = try #require(try target.mainContext.fetch(FetchDescriptor<RecurringEditRecord>()).first)
         #expect(stream.kindOverride == "bill" && stream.isHidden)
         #expect(!targetSettings.requireFaceID && targetSettings.theme == .dark)
-        // Manual cards and expenses exist only on the phone, so they must be in the backup.
+        // Manual cards, expenses and recurring schedules exist only on the phone, so they must be in the backup.
         let manual = try #require(try ledger.cards().first { $0.isManual })
         #expect(manual.name == "Cash" && manual.mask == "9999")
         #expect(try ledger.transactions().first { $0.isManual }?.merchantName == "Farmers Market")
+        let manualStream = try #require(try ledger.recurringStreams().first { $0.isManual })
+        #expect(manualStream.merchantName == "Farmers Market" && manualStream.frequency == .weekly)
     }
 
     @Test func wrongPasswordChangesNothing() async throws {
@@ -83,6 +85,6 @@ struct BackupCompatibilityTests {
     @Test func olderPayloadWithoutManualDataDecodes() throws {
         let json = #"{"version":1,"cards":[],"transactionEdits":[],"budgets":[],"recurringEdits":[],"preferences":{"requireFaceID":true,"backgroundRefresh":true,"theme":"system"}}"#
         let payload = try JSONDecoder().decode(BackupPayload.self, from: Data(json.utf8))
-        #expect(payload.manualCards == nil && payload.manualTransactions == nil)
+        #expect(payload.manualCards == nil && payload.manualTransactions == nil && payload.manualRecurring == nil)
     }
 }

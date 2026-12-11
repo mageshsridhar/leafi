@@ -114,8 +114,8 @@ enum LeafArt {
     }
 }
 
-/// Each cluster's leaves drawn once into two images (back and front), cached per theme and
-/// display scale.
+/// Each cluster's leaves drawn once into two images (back and front), retaining only the active
+/// theme in memory and deduplicating loose-leaf variants.
 @MainActor
 enum ClusterImages {
     struct Pair {
@@ -124,28 +124,41 @@ enum ClusterImages {
     }
 
     private struct Key: Hashable { let theme: NatureTheme; let scale: CGFloat }
-    private static var cache: [Key: [Pair]] = [:]
-    private static var looseCache: [Key: [CGImage?]] = [:]
+    private static var cachedKey: Key?
+    private static var cachedPairs: [Pair]?
+    private static var cachedLooseKey: Key?
+    private static var cachedLoose: [CGImage?]?
 
     static func images(_ theme: NatureTheme, scale: CGFloat) -> [Pair] {
         let key = Key(theme: theme, scale: scale)
-        if let cached = cache[key] { return cached }
+        if cachedKey == key, let cachedPairs { return cachedPairs }
         let colors = theme.leafColors
         let pairs = NatureArt.clusters.indices.map { index in
             Pair(back: render(ClusterLayer(cluster: index, front: false, colors: colors), scale: scale),
                  front: render(ClusterLayer(cluster: index, front: true, colors: colors), scale: scale))
         }
-        cache[key] = pairs
+        cachedKey = key
+        cachedPairs = pairs
         return pairs
     }
 
     /// Each loose leaf on its own, stem at the centre, pointing up (the layer turns it).
     static func looseLeaves(_ theme: NatureTheme, scale: CGFloat) -> [CGImage?] {
         let key = Key(theme: theme, scale: scale)
-        if let cached = looseCache[key] { return cached }
+        if cachedLooseKey == key, let cachedLoose { return cachedLoose }
         let colors = theme.leafColors
-        let images = NatureArt.looseLeaves.map { render(SingleLeaf(leaf: $0.leaf, colors: colors), scale: scale) }
-        looseCache[key] = images
+        struct LeafVariant: Hashable { let shape: Int; let color: Int; let scaleBits: UInt64 }
+        var byVariant: [LeafVariant: CGImage?] = [:]
+        let images = NatureArt.looseLeaves.map { loose -> CGImage? in
+            let leaf = loose.leaf
+            let variant = LeafVariant(shape: leaf.shape, color: leaf.color, scaleBits: Double(leaf.scale).bitPattern)
+            if let existing = byVariant[variant] { return existing }
+            let rendered = render(SingleLeaf(leaf: leaf, colors: colors), scale: scale)
+            byVariant[variant] = rendered
+            return rendered
+        }
+        cachedLooseKey = key
+        cachedLoose = images
         return images
     }
 

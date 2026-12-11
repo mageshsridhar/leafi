@@ -13,11 +13,12 @@ extension PlaidClient: PlaidDataSource {}
 struct SyncReport: Sendable {
     struct Failure: Sendable { let itemID: String; let message: String }
     var failures: [Failure] = []
+    var didChange: Bool = false
 }
 
-/// Brings Plaid data into the store. Network calls run off the main thread; all pages for a
-/// bank are fetched first and then applied in one save, so a failed or cancelled sync leaves
-/// the store unchanged (S-2, S-3, S-7, E-14).
+/// Brings Plaid data into the store. Network calls run concurrently off the main thread; all pages
+/// for a bank are fetched first and applied in batched queries with a single save, so a failed or
+/// cancelled sync leaves the store unchanged (S-2, S-3, S-7, E-14).
 @MainActor
 final class SyncEngine {
     let context: ModelContext
@@ -30,35 +31,98 @@ final class SyncEngine {
         self.secrets = secrets
     }
 
+    private enum BankFetchOutcome: Sendable {
+        case skipped
+        case pages([TransactionsSyncPage])
+        case needsLogin
+        case cancelled
+        case failed(String)
+    }
+
     func syncTransactions() async -> SyncReport {
         var report = SyncReport()
-        for item in (try? context.fetch(FetchDescriptor<PlaidItemRecord>())) ?? [] {
-            do {
-                guard let token = try await secrets.read(.accessToken(itemID: item.itemID)) else { continue }
-                let pages = try await fetchPages(token: token, from: item.cursor)
-                try Task.checkCancellation()
-                try apply(pages, to: item)
-            } catch let error as PlaidError where error.needsLogin {
-                item.needsAttention = true
-                try? context.save()
-            } catch is CancellationError {
+        let items = (try? context.fetch(FetchDescriptor<PlaidItemRecord>())) ?? []
+        guard !items.isEmpty else { return report }
+
+        let itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.itemID, $0) })
+        let work = items.map { (itemID: $0.itemID, cursor: $0.cursor) }
+        let plaid = self.plaid
+        let secrets = self.secrets
+
+        // Fetch all banks' tokens and Plaid pages concurrently off the main actor.
+        let outcomes: [(String, BankFetchOutcome)] = await withTaskGroup(of: (String, BankFetchOutcome).self) { group in
+            for entry in work {
+                group.addTask {
+                    do {
+                        guard let token = try await secrets.read(.accessToken(itemID: entry.itemID)) else {
+                            return (entry.itemID, .skipped)
+                        }
+                        let pages = try await Self.fetchPages(plaid: plaid, token: token, from: entry.cursor)
+                        try Task.checkCancellation()
+                        return (entry.itemID, .pages(pages))
+                    } catch let error as PlaidError where error.needsLogin {
+                        return (entry.itemID, .needsLogin)
+                    } catch is CancellationError {
+                        return (entry.itemID, .cancelled)
+                    } catch {
+                        return (entry.itemID, .failed(error.localizedDescription))
+                    }
+                }
+            }
+            var collected: [(String, BankFetchOutcome)] = []
+            collected.reserveCapacity(work.count)
+            for await result in group { collected.append(result) }
+            return collected
+        }
+
+        let store = TransactionWriter(context: context)
+        var needsSave = false
+        for (itemID, outcome) in outcomes {
+            guard let item = itemsByID[itemID] else { continue }
+            switch outcome {
+            case .skipped, .cancelled:
                 break
-            } catch {
-                report.failures.append(.init(itemID: item.itemID, message: error.localizedDescription))
+            case .needsLogin:
+                if !item.needsAttention {
+                    item.needsAttention = true
+                    needsSave = true
+                    report.didChange = true
+                }
+            case .failed(let message):
+                report.failures.append(.init(itemID: itemID, message: message))
+            case .pages(let pages):
+                do {
+                    let mutated = try store.apply(pages, itemID: item.itemID)
+                    let newCursor = pages.last?.nextCursor ?? item.cursor
+                    if newCursor != item.cursor { item.cursor = newCursor; needsSave = true }
+                    if item.needsAttention { item.needsAttention = false; needsSave = true; report.didChange = true }
+                    if mutated { needsSave = true; report.didChange = true }
+                } catch {
+                    report.failures.append(.init(itemID: itemID, message: error.localizedDescription))
+                }
             }
         }
+        if needsSave { try? context.save() }
         return report
     }
 
-    /// S-5: ask Plaid to check every bank now.
+    /// S-5: ask Plaid to check every bank now, concurrently.
     func refreshFromBanks() async {
-        for item in (try? context.fetch(FetchDescriptor<PlaidItemRecord>())) ?? [] {
-            guard let token = try? await secrets.read(.accessToken(itemID: item.itemID)) else { continue }
-            try? await plaid.refreshTransactions(accessToken: token)
+        let itemIDs = ((try? context.fetch(FetchDescriptor<PlaidItemRecord>())) ?? []).map(\.itemID)
+        guard !itemIDs.isEmpty else { return }
+        let plaid = self.plaid
+        let secrets = self.secrets
+        await withDiscardingTaskGroup { group in
+            for itemID in itemIDs {
+                group.addTask {
+                    guard let token = try? await secrets.read(.accessToken(itemID: itemID)) else { return }
+                    try? await plaid.refreshTransactions(accessToken: token)
+                }
+            }
         }
     }
 
-    private func fetchPages(token: String, from cursor: String?) async throws -> [TransactionsSyncPage] {
+    private nonisolated static func fetchPages(plaid: PlaidDataSource, token: String, from cursor: String?) async throws -> [TransactionsSyncPage] {
         var pages: [TransactionsSyncPage] = []
         var cursor = cursor
         repeat {
@@ -67,17 +131,5 @@ final class SyncEngine {
             cursor = page.nextCursor
         } while pages.last?.hasMore == true
         return pages
-    }
-
-    private func apply(_ pages: [TransactionsSyncPage], to item: PlaidItemRecord) throws {
-        let store = TransactionWriter(context: context)
-        for page in pages {
-            page.accounts.forEach { store.upsert($0, itemID: item.itemID) }
-            try (page.added + page.modified).forEach { try store.upsert($0) }
-            try page.removedIDs.forEach { try store.remove($0) }
-        }
-        item.cursor = pages.last?.nextCursor ?? item.cursor
-        item.needsAttention = false
-        try context.save()
     }
 }

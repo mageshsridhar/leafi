@@ -20,4 +20,10 @@ enum Recurring {
     static func possible(_ streams: [RecurringStream]) -> [RecurringStream] {
         streams.filter { $0.status == .earlyDetection && !$0.isTracked && !$0.isHidden }
     }
+
+    /// Monthly savings from outflows the user has canceled/hidden.
+    static func canceledMonthlySavings(_ streams: [RecurringStream]) -> Decimal {
+        streams.filter { $0.direction == .outflow && $0.isHidden && $0.status != .tombstoned }
+            .reduce(0) { $0 + $1.monthlyAmount }
+    }
 }

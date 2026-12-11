@@ -24,11 +24,17 @@ struct LockGate<Content: View>: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
     @State private var lock: AppLock?
+    @State private var hasUnlockedOnce = false
     @ViewBuilder let content: Content
 
     var body: some View {
+        let locked = lock?.isLocked ?? LockPolicy.isActive(requireFaceID: app.settings.requireFaceID)
         ZStack {
-            content
+            // Defer mounting RootView/WalletView until initial unlock so hidden animations & syncs
+            // don't compete with Face ID on cold launch; once unlocked, keep it mounted behind the cover.
+            if hasUnlockedOnce || !locked {
+                content
+            }
             if let lock, lock.isLocked {
                 LockScreen(showsUnlock: phase == .active) { Task { await lock.unlock() } }
             } else if phase != .active {
@@ -36,7 +42,14 @@ struct LockGate<Content: View>: View {
             }
         }
         .onAppear {
-            if lock == nil { lock = AppLock(required: LockPolicy.isActive(requireFaceID: app.settings.requireFaceID)) }
+            if lock == nil {
+                let initial = AppLock(required: LockPolicy.isActive(requireFaceID: app.settings.requireFaceID))
+                lock = initial
+                if !initial.isLocked { hasUnlockedOnce = true }
+            }
+        }
+        .onChange(of: lock?.isLocked ?? true) { _, isLocked in
+            if !isLocked { hasUnlockedOnce = true }
         }
         .onChange(of: phase) { _, new in
             guard let lock else { return }

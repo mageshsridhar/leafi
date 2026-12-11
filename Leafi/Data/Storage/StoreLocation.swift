@@ -25,19 +25,37 @@ enum StoreLocation {
     }
 
     private static func prepareFolder(_ folder: URL, protector: FileProtecting) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try protector.protect(folder)
-        var folder = folder
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try folder.setResourceValues(values)
+        let fm = FileManager.default
+        let path = CompleteFileProtection.fileSystemPath(folder)
+        let existed = fm.fileExists(atPath: path)
+        if !existed {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        if !existed || !isProtected(path) {
+            try protector.protect(folder)
+        }
+        if (try? folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup) != true {
+            var folder = folder
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+        }
     }
 
     /// SQLite creates its files itself, so protect each one after opening too.
     private static func protectFiles(in folder: URL, protector: FileProtecting) {
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: CompleteFileProtection.fileSystemPath(folder))) ?? [] {
-            try? protector.protect(folder.appending(path: name))
+        let folderPath = CompleteFileProtection.fileSystemPath(folder)
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folderPath)) ?? [] {
+            let fileURL = folder.appending(path: name)
+            if !isProtected(CompleteFileProtection.fileSystemPath(fileURL)) {
+                try? protector.protect(fileURL)
+            }
         }
+    }
+
+    private static func isProtected(_ path: String) -> Bool {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+        return (attrs?[.protectionKey] as? FileProtectionType) == .complete
     }
 }
 

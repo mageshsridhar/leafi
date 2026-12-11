@@ -8,4 +8,11 @@ enum ManualForm {
     }
 
     static let categories: [CategoryID] = CategoryID.budgetable
+
+    static func formattedDate(_ date: LocalDate, relativeTo today: LocalDate) -> String {
+        if date.year == today.year {
+            return "\(date.monthKey.shortName) \(date.day)"
+        }
+        return "\(date.monthKey.shortName) \(date.day), \(date.year)"
+    }
 }

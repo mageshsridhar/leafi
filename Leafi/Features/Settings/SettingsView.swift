@@ -46,10 +46,31 @@ struct SettingsView: View {
                     Button("Export encrypted backup") { exporting = true }
                     Button("Restore from backup") { restoring = true }
                 }
-                Section("Appearance") {
+                Section {
                     Picker("Theme", selection: $settings.theme) {
                         ForEach(AppTheme.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
+                    Toggle("Colorblind-safe chart colors", isOn: $settings.accessibleCharts).tint(Theme.positive)
+                } header: { Text("Appearance") } footer: {
+                    Text("Uses a high-contrast palette tuned for red-green color blindness across Analytics charts.")
+                }
+                Section {
+                    Toggle("Smart alerts", isOn: Binding(
+                        get: { app.settings.smartAlerts },
+                        set: { enabled in
+                            if enabled {
+                                Task {
+                                    let granted = await LocalAlerts.requestPermission()
+                                    app.settings.smartAlerts = granted
+                                }
+                            } else {
+                                app.settings.smartAlerts = false
+                            }
+                        }
+                    ))
+                    .tint(Theme.positive)
+                } header: { Text("Notifications") } footer: {
+                    Text("On-device alerts after sync for bill price increases, upcoming bills due tomorrow, and unusually large charges.")
                 }
             }
             .tint(Theme.accent)

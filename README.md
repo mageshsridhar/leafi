@@ -24,6 +24,8 @@ open Leafi.xcodeproj
 3. Start in **Sandbox** mode with Plaid's test banks. For example, *Platypus OAuth Bank* with `user_good` / `pass_good`, code `1234`.
 4. Switch **Mode** to **Live · Trial plan** to link your real cards. Each mode keeps its own data.
 
+> **Security note:** Never hardcode Plaid credentials in source files or distribute compiled builds containing your Plaid keys. Direct device-to-Plaid calls are intended solely for personal self-built installs; multi-user or App Store distribution requires a backend server per Plaid's terms.
+
 ### Installing on your iPhone (free Apple ID)
 1. In Xcode, select the **Leafi** target → **Signing & Capabilities** → choose your Personal Team. If the bundle ID is taken, change `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` and run `xcodegen generate` again.
 2. Plug in the phone and press Run. The first time, trust the developer under Settings → General → VPN & Device Management.

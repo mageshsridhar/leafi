@@ -13,21 +13,21 @@ struct SpendingCurveChart: View {
         return VStack(alignment: .leading, spacing: 4) {
             Chart {
                 ForEach(curve.lastMonth, id: \.day) { p in
-                    LineMark(x: .value("Day", p.day), y: .value("Spent", NSDecimalNumber(decimal: p.total).doubleValue), series: .value("Month", "last"))
+                    LineMark(x: .value("Day", p.day), y: .value("Spent", p.doubleValue), series: .value("Month", "last"))
                         .foregroundStyle(Theme.secondaryText.opacity(0.5))
                         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
                 }
                 ForEach(curve.thisMonth, id: \.day) { p in
-                    AreaMark(x: .value("Day", p.day), y: .value("Spent", NSDecimalNumber(decimal: p.total).doubleValue))
+                    AreaMark(x: .value("Day", p.day), y: .value("Spent", p.doubleValue))
                         .foregroundStyle(LinearGradient(colors: [color.opacity(0.28), color.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                         .interpolationMethod(.monotone)
-                    LineMark(x: .value("Day", p.day), y: .value("Spent", NSDecimalNumber(decimal: p.total).doubleValue), series: .value("Month", "this"))
+                    LineMark(x: .value("Day", p.day), y: .value("Spent", p.doubleValue), series: .value("Month", "this"))
                         .foregroundStyle(color)
                         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .interpolationMethod(.monotone)
                 }
                 if let last = curve.thisMonth.last {
-                    PointMark(x: .value("Day", last.day), y: .value("Spent", NSDecimalNumber(decimal: last.total).doubleValue))
+                    PointMark(x: .value("Day", last.day), y: .value("Spent", last.doubleValue))
                         .foregroundStyle(color).symbolSize(36)
                 }
             }

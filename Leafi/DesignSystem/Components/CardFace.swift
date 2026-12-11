@@ -9,14 +9,19 @@ struct CardFace: View {
     var showsSpending = true
 
     /// Real payment cards are 85.60 × 53.98 mm (ISO/IEC 7810 ID-1), a 1.586:1 ratio.
-    static let aspectRatio: CGFloat = 1.586
-    static func height(forWidth width: CGFloat) -> CGFloat { width / aspectRatio }
+    nonisolated static let aspectRatio: CGFloat = 1.586
+    nonisolated static func height(forWidth width: CGFloat) -> CGFloat { width / aspectRatio }
     /// Real cards have 3.18 mm corners on an 85.60 mm width, so the radius scales with the card.
-    static func cornerRadius(forWidth width: CGFloat) -> CGFloat { width * 3.18 / 85.60 }
+    nonisolated static func cornerRadius(forWidth width: CGFloat) -> CGFloat { width * 3.18 / 85.60 }
 
-    private var style: CardStyle { CardStyle(hex: card.colorHex) }
+    private static let chipGradient = LinearGradient(
+        colors: [Color(hex: "#F3D27A"), Color(hex: "#B8913A")],
+        startPoint: .topLeading, endPoint: .bottomTrailing
+    )
 
     var body: some View {
+        let style = CardStyle(hex: card.colorHex)
+        let caption = SpendText.cardCaption(spent, month: monthName)
         VStack(alignment: .leading) {
             HStack(alignment: .top) {
                 BankLogo(bankName: card.bankName, logo: bankLogo, style: style)
@@ -29,7 +34,6 @@ struct CardFace: View {
                 Spacer()
                 if showsSpending {
                 VStack(alignment: .trailing, spacing: 1) {
-                    let caption = SpendText.cardCaption(spent, month: monthName)
                     Text(caption.0).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     Text(caption.1).font(.caption).opacity(CardStyle.captionOpacity).lineLimit(1).minimumScaleFactor(0.5)
                 }
@@ -48,7 +52,7 @@ struct CardFace: View {
                 }
                 Spacer()
                 RoundedRectangle(cornerRadius: 5)
-                    .fill(LinearGradient(colors: [Color(hex: "#F3D27A"), Color(hex: "#B8913A")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .fill(Self.chipGradient)
                     .frame(width: 34, height: 24)
             }
         }
@@ -59,10 +63,9 @@ struct CardFace: View {
         .padding(18)
         .frame(maxWidth: .infinity)
         .aspectRatio(Self.aspectRatio, contentMode: .fit)
-        .modifier(CardSurface(style: style))
-        .shadow(color: .black.opacity(style.needsOutline ? 0.12 : 0.25), radius: 12, y: -4)
+        .modifier(CardSurface(style: style, shadow: true))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel({ let c = SpendText.cardCaption(spent, month: monthName); return "\(card.name), \(card.bankName), \(c.0) \(c.1)" }())
+        .accessibilityLabel("\(card.name), \(card.bankName), \(caption.0) \(caption.1)")
     }
 }
 
@@ -72,9 +75,23 @@ struct BankLogo: View {
     let logo: Data?
     let style: CardStyle
 
+    private static let imageCache: NSCache<NSData, UIImage> = {
+        let c = NSCache<NSData, UIImage>()
+        c.countLimit = 64
+        return c
+    }()
+
+    private static func decoded(_ data: Data) -> UIImage? {
+        let key = data as NSData
+        if let hit = imageCache.object(forKey: key) { return hit }
+        guard let image = UIImage(data: data) else { return nil }
+        imageCache.setObject(image, forKey: key)
+        return image
+    }
+
     var body: some View {
         Group {
-            if let logo, let image = UIImage(data: logo) {
+            if let logo, let image = Self.decoded(logo) {
                 Image(uiImage: image).resizable().scaledToFit().padding(3)
             } else {
                 Text(CardStyle.initials(for: bankName)).font(.system(size: 10, weight: .bold))
@@ -112,6 +129,7 @@ struct CardShape: InsettableShape {
 /// edge, a soft sheen or shade across it, and a fine fixed grain.
 struct CardSurface: ViewModifier {
     let style: CardStyle
+    var shadow = false
 
     /// How much white the sheen adds at the top-left corner, where the card's name sits. Lightening
     /// helps dark text but costs white text contrast, so white-text cards get none there and are
@@ -123,7 +141,9 @@ struct CardSurface: ViewModifier {
         content
             .background {
                 ZStack {
-                    CardShape().fill(style.fill)
+                    CardShape()
+                        .fill(style.fill)
+                        .shadow(color: shadow ? .black.opacity(light ? 0.12 : 0.25) : .clear, radius: shadow ? 12 : 0, y: shadow ? -4 : 0)
                     CardShape().fill(LinearGradient(stops: [
                         .init(color: .white.opacity(Self.sheenPeak(usesDarkText: style.usesDarkText)), location: 0),
                         .init(color: .white.opacity(0), location: 0.45),
@@ -142,22 +162,44 @@ struct CardSurface: ViewModifier {
     }
 }
 
-/// A fixed, fine grain: the same dots on every redraw, so nothing shimmers while a card moves.
+/// A fixed, fine grain: pre-rendered once into a small tileable bitmap so rendering a card costs
+/// a single tiled texture draw instead of ~13,700 per-dot Path fills + an offscreen Metal buffer.
 private struct CardGrain: View {
-    var body: some View {
-        Canvas { context, size in
-            var seed: UInt64 = 0x9E3779B97F4A7C15
-            func next() -> Double {
-                seed = seed &* 6364136223846793005 &+ 1442695040888963407
-                return Double(seed >> 11) / Double(1 << 53)
-            }
-            for _ in 0..<Int(size.width * size.height / 6) {
-                let x = next() * size.width, y = next() * size.height
-                context.fill(Path(CGRect(x: x, y: y, width: 0.5, height: 0.5)), with: .color(next() < 0.5 ? .white : .black))
-            }
+    private static let tile: UIImage = {
+        let side = 128
+        let pixelCount = side * side
+        var bytes = [UInt8](repeating: 0, count: pixelCount * 4)
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        @inline(__always) func next() -> UInt64 {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return seed >> 32
         }
-        .drawingGroup()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        // Roughly 1/6 density matching the original `width * height / 6` grain coverage.
+        for _ in 0..<(pixelCount / 3) {
+            let x = Int(next()) % side
+            let y = Int(next()) % side
+            let offset = (y * side + x) * 4
+            let c: UInt8 = (next() & 1) == 0 ? 255 : 0
+            bytes[offset] = c
+            bytes[offset + 1] = c
+            bytes[offset + 2] = c
+            bytes[offset + 3] = 255
+        }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
+        let cgImage: CGImage? = bytes.withUnsafeMutableBytes { ptr in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                                      bytesPerRow: side * 4, space: colorSpace, bitmapInfo: bitmapInfo.rawValue)
+            else { return nil }
+            return ctx.makeImage()
+        }
+        return cgImage.map { UIImage(cgImage: $0, scale: 2, orientation: .up) } ?? UIImage()
+    }()
+
+    var body: some View {
+        Image(uiImage: Self.tile)
+            .resizable(resizingMode: .tile)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }

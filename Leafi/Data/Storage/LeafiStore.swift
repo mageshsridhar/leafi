@@ -2,27 +2,27 @@ import Foundation
 import SwiftData
 
 // The app always uses the latest schema version's models through these names.
-typealias PlaidItemRecord = SchemaV3.PlaidItemRecord
-typealias AccountRecord = SchemaV3.AccountRecord
-typealias TransactionRecord = SchemaV3.TransactionRecord
-typealias RecurringStreamRecord = SchemaV3.RecurringStreamRecord
-typealias CardSettingsRecord = SchemaV3.CardSettingsRecord
-typealias TransactionEditRecord = SchemaV3.TransactionEditRecord
-typealias BudgetRecord = SchemaV3.BudgetRecord
-typealias BudgetChangeRecord = SchemaV3.BudgetChangeRecord
-typealias RecurringEditRecord = SchemaV3.RecurringEditRecord
-typealias ManualCardRecord = SchemaV3.ManualCardRecord
-typealias ManualTransactionRecord = SchemaV3.ManualTransactionRecord
+typealias PlaidItemRecord = SchemaV4.PlaidItemRecord
+typealias AccountRecord = SchemaV4.AccountRecord
+typealias TransactionRecord = SchemaV4.TransactionRecord
+typealias RecurringStreamRecord = SchemaV4.RecurringStreamRecord
+typealias CardSettingsRecord = SchemaV4.CardSettingsRecord
+typealias TransactionEditRecord = SchemaV4.TransactionEditRecord
+typealias BudgetRecord = SchemaV4.BudgetRecord
+typealias BudgetChangeRecord = SchemaV4.BudgetChangeRecord
+typealias RecurringEditRecord = SchemaV4.RecurringEditRecord
+typealias ManualCardRecord = SchemaV4.ManualCardRecord
+typealias ManualTransactionRecord = SchemaV4.ManualTransactionRecord
 
 /// Ordered list of schema versions and how to move between them (E-10).
 enum LeafiMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV3.self] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV4.self] }
     static var stages: [MigrationStage] { [] }
 }
 
 /// Creates model containers for the current schema.
 enum LeafiStore {
-    static var currentSchema: Schema { Schema(versionedSchema: SchemaV3.self) }
+    static let currentSchema = Schema(versionedSchema: SchemaV4.self)
 
     static func container(at url: URL) throws -> ModelContainer {
         let config = ModelConfiguration(schema: currentSchema, url: url)

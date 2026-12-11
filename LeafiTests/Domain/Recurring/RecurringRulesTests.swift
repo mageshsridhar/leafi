@@ -75,4 +75,15 @@ struct RecurringRulesTests {
         let a = stream(8, status: .earlyDetection), b = stream(9, status: .earlyDetection, tracked: true), c = stream(9, status: .earlyDetection, hidden: true)
         #expect(Recurring.possible([a, b, c, stream(1)]).map(\.id) == [a.id])
     }
+
+    @Test func canceledStreamsStopCountingAndReportMonthlySavings() {
+        let active = stream(dec("11.99"), category: .entertainment)
+        let canceledSub = stream(dec("17.49"), category: .entertainment, hidden: true)
+        let canceledAnnual = stream(120, .annually, category: .entertainment, hidden: true)
+        let canceledIncome = stream(2000, direction: .inflow, hidden: true)
+        let all = [active, canceledSub, canceledAnnual, canceledIncome]
+        #expect(Recurring.monthlyTotal(all) == dec("11.99"))
+        #expect(Recurring.subscriptionTotals(all).monthly == dec("11.99"))
+        #expect(Recurring.canceledMonthlySavings(all) == dec("27.49"))
+    }
 }

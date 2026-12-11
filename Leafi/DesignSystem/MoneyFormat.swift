@@ -28,14 +28,18 @@ enum MoneyFormat {
         return (String(full[..<dot]), String(full[dot...]))
     }
 
+    private static let withCents: Decimal.FormatStyle = .number
+        .locale(Locale(identifier: "en_US"))
+        .precision(.fractionLength(2))
+        .rounded(rule: .toNearestOrAwayFromZero)
+
+    private static let wholeDollars: Decimal.FormatStyle = .number
+        .locale(Locale(identifier: "en_US"))
+        .precision(.fractionLength(0))
+        .rounded(rule: .toNearestOrAwayFromZero)
+
     private static func digits(_ value: Decimal, cents: Bool) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "en_US")
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = cents ? 2 : 0
-        f.maximumFractionDigits = cents ? 2 : 0
-        f.roundingMode = .halfUp
-        return f.string(from: value as NSDecimalNumber) ?? "0"
+        value.formatted(cents ? withCents : wholeDollars)
     }
 
     private static func abs(_ v: Decimal) -> Decimal { v < 0 ? -v : v }

@@ -118,9 +118,12 @@ struct RestoreBackupSheet: View {
             }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.data]) { result in
                 guard case .success(let url) = result else { return }
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                file = try? Data(contentsOf: url)
+                Task.detached {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let data = try? Data(contentsOf: url)
+                    await MainActor.run { file = data }
+                }
             }
         }
     }

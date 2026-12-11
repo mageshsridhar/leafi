@@ -67,8 +67,9 @@ struct RowGroup<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Group(subviews: content) { subviews in
-                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
-                    if index > 0 { Divider().overlay(Theme.separator) }
+                let firstID = subviews.first?.id
+                ForEach(subviews) { subview in
+                    if subview.id != firstID { Divider().overlay(Theme.separator) }
                     subview
                 }
             }
@@ -158,26 +159,21 @@ struct ProgressBar: View {
     }
 }
 
-/// E-15: shows a shimmering placeholder in the shape of the content while it loads.
+/// E-15: shows a shimmering placeholder in the shape of the content while it loads,
+/// without duplicating the entire redacted subtree inside a `.mask`.
 struct Skeleton: ViewModifier {
     let isActive: Bool
-    @State private var phase: CGFloat = -1
+    @State private var dimmed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         if isActive {
             content
                 .redacted(reason: .placeholder)
-                .overlay {
-                    LinearGradient(colors: [.clear, .white.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
-                        .offset(x: phase * 300)
-                        .blendMode(.plusLighter)
-                        .allowsHitTesting(false)
-                }
-                .mask { content.redacted(reason: .placeholder) }
+                .opacity(dimmed ? 0.55 : 1.0)
                 .onAppear {
                     guard !reduceMotion else { return }
-                    withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { phase = 1 }
+                    withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dimmed = true }
                 }
                 .accessibilityLabel("Loading")
         } else {
@@ -192,7 +188,16 @@ extension View {
 
 /// A bar split into colored parts by weight, e.g. spending by category.
 struct SegmentedBar: View {
-    struct Segment: Identifiable { let id = UUID(); let color: Color; let weight: Double }
+    struct Segment: Identifiable {
+        let id: String
+        let color: Color
+        let weight: Double
+        init(id: String = UUID().uuidString, color: Color, weight: Double) {
+            self.id = id
+            self.color = color
+            self.weight = weight
+        }
+    }
     let segments: [Segment]
     var height: CGFloat = 10
 

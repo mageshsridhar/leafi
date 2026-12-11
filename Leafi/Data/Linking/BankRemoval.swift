@@ -31,7 +31,9 @@ struct BankRemoval {
 
     /// Other cards that come from the same bank login and would be removed too.
     static func cardNames(sharingItemWith accountID: String, in context: ModelContext) throws -> [String] {
-        guard let itemID = try context.fetch(FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.accountID == accountID })).first?.itemID else { return [] }
+        var desc = FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.accountID == accountID })
+        desc.fetchLimit = 1
+        guard let itemID = try context.fetch(desc).first?.itemID else { return [] }
         return try context.fetch(FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.itemID == itemID && $0.accountID != accountID })).map(\.name)
     }
 }

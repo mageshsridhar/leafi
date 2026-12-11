@@ -52,13 +52,70 @@ struct Ledger {
         .sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
     }
 
+    func cardCount() throws -> Int {
+        try context.fetchCount(FetchDescriptor<AccountRecord>())
+            + context.fetchCount(FetchDescriptor<ManualCardRecord>())
+    }
+
+    /// Single-row lookup so detail screens don't scan every transaction in SQLite.
+    func transaction(id: String) throws -> CardTransaction? {
+        var editDesc = FetchDescriptor<TransactionEditRecord>(predicate: #Predicate { $0.transactionID == id })
+        editDesc.fetchLimit = 1
+        let edit = try context.fetch(editDesc).first
+
+        var txDesc = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.transactionID == id })
+        txDesc.fetchLimit = 1
+        if let r = try context.fetch(txDesc).first, let date = LocalDate(r.date) {
+            return CardTransaction(
+                id: r.transactionID, accountID: r.accountID, amount: r.amount, date: date,
+                authorizedDate: r.authorizedDate.flatMap(LocalDate.init), merchantName: r.merchantName,
+                category: CategoryID(rawValue: edit?.categoryOverride ?? r.categoryPrimary),
+                isPending: r.isPending, isExcludedFromBudgets: edit?.isExcluded ?? false, note: edit?.note,
+                logoURL: r.logoURL.flatMap(URL.init(string:)),
+                time: TransactionDateLine.parse(r.authorizedDatetime ?? r.datetime))
+        }
+
+        var manualDesc = FetchDescriptor<ManualTransactionRecord>(predicate: #Predicate { $0.transactionID == id })
+        manualDesc.fetchLimit = 1
+        if let r = try context.fetch(manualDesc).first, let date = LocalDate(r.date) {
+            var t = CardTransaction(id: r.transactionID, accountID: r.accountID, amount: r.amount, date: date,
+                                    merchantName: r.merchantName, category: CategoryID(rawValue: edit?.categoryOverride ?? r.categoryPrimary),
+                                    isExcludedFromBudgets: edit?.isExcluded ?? false, note: edit?.note)
+            t.isManual = true
+            return t
+        }
+        return nil
+    }
+
+    func transactionLocation(id: String) throws -> String? {
+        var desc = FetchDescriptor<TransactionRecord>(predicate: #Predicate { $0.transactionID == id })
+        desc.fetchLimit = 1
+        guard let r = try context.fetch(desc).first else { return nil }
+        let parts = [r.city, r.region].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    func bankMetadata() throws -> (logos: [String: Data], colors: [String: String]) {
+        var logos: [String: Data] = [:]
+        var colors: [String: String] = [:]
+        for item in try context.fetch(FetchDescriptor<PlaidItemRecord>()) {
+            if let logo = item.logoPNG { logos[item.itemID] = logo }
+            if let color = item.primaryColorHex { colors[item.itemID] = color }
+        }
+        return (logos, colors)
+    }
+
     /// The card's own name, before any nickname: the bank's account name, or what the user called a
     /// manual card when adding it.
     func originalName(for cardID: String) throws -> String? {
-        if let account = try context.fetch(FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.accountID == cardID })).first {
+        var accountDesc = FetchDescriptor<AccountRecord>(predicate: #Predicate { $0.accountID == cardID })
+        accountDesc.fetchLimit = 1
+        if let account = try context.fetch(accountDesc).first {
             return account.name
         }
-        return try context.fetch(FetchDescriptor<ManualCardRecord>(predicate: #Predicate { $0.cardID == cardID })).first?.name
+        var manualDesc = FetchDescriptor<ManualCardRecord>(predicate: #Predicate { $0.cardID == cardID })
+        manualDesc.fetchLimit = 1
+        return try context.fetch(manualDesc).first?.name
     }
 
     func budgetPlans() throws -> [BudgetPlan] {

@@ -72,6 +72,65 @@ struct ManualDataTests {
         #expect(throws: LedgerError.invalidManualEntry) { try ledger.addManualTransaction(cardID: card, amount: 3, merchant: "  ", category: .other, date: today) }
         #expect(throws: LedgerError.invalidManualEntry) { try ledger.addManualCard(name: " ", mask: nil, colorHex: "#1D1D20") }
     }
+
+    @Test func recurringManualExpenseCreatesActiveStreamAndMaterializesWhenDue() throws {
+        let card = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#0D6B55")
+        _ = try ledger.addManualTransaction(cardID: card, amount: dec("14.99"), merchant: "Gym",
+                                            category: .personalCare, date: today, recurring: .monthly, today: today)
+        let stream = try #require(try ledger.recurringStreams().first)
+        #expect(stream.isManual && stream.isActiveOutflow)
+        #expect(stream.merchantName == "Gym" && stream.lastAmount == dec("14.99") && stream.frequency == .monthly)
+        #expect(stream.predictedNextDate == LocalDate(year: 2026, month: 12, day: 23))
+
+        // Before the due date: nothing new is posted.
+        #expect(try ledger.materializeDueManualRecurring(through: LocalDate(year: 2026, month: 12, day: 22)) == 0)
+
+        // Two cycles later: posts Dec 23 and Jan 23 once each, and advances next date to Feb 23.
+        let jan25 = LocalDate(year: 2027, month: 1, day: 25)
+        #expect(try ledger.materializeDueManualRecurring(through: jan25) == 2)
+        #expect(try ledger.materializeDueManualRecurring(through: jan25) == 0)   // idempotent
+        let dates = try ledger.transactions().map(\.date).sorted()
+        #expect(dates == [today, LocalDate(year: 2026, month: 12, day: 23), LocalDate(year: 2027, month: 1, day: 23)])
+        #expect(try ledger.recurringStreams().first?.predictedNextDate == LocalDate(year: 2027, month: 2, day: 23))
+    }
+
+    @Test func deletingManualRecurringOrCardCleansUpStreams() throws {
+        let cardA = try ledger.addManualCard(name: "A", mask: nil, colorHex: "#1D1D20")
+        let cardB = try ledger.addManualCard(name: "B", mask: nil, colorHex: "#1D1D20")
+        _ = try ledger.addManualTransaction(cardID: cardA, amount: 10, merchant: "S1", category: .entertainment, date: today, recurring: .weekly, today: today)
+        _ = try ledger.addManualTransaction(cardID: cardB, amount: 20, merchant: "S2", category: .rentAndUtilities, date: today, recurring: .monthly, today: today)
+        let streams = try ledger.recurringStreams()
+        #expect(streams.count == 2)
+
+        let s1 = try #require(streams.first { $0.accountID == cardA })
+        try ledger.deleteManualRecurring(s1.id)
+        #expect(try ledger.recurringStreams().map(\.merchantName) == ["S2"])
+
+        try ledger.removeManualCard(cardB)
+        #expect(try ledger.recurringStreams().isEmpty)
+    }
+
+    @Test func cancelingAndResumingManualRecurringStopsCountingAndSkipsMissedMonths() throws {
+        let card = try ledger.addManualCard(name: "Cash", mask: nil, colorHex: "#0D6B55")
+        _ = try ledger.addManualTransaction(cardID: card, amount: dec("20"), merchant: "Gym",
+                                            category: .personalCare, date: today, recurring: .monthly, today: today)
+        let stream = try #require(try ledger.recurringStreams().first)
+
+        // Cancel it: no longer active and won't auto-post when due.
+        try ledger.setStreamCanceled(true, for: stream.id, today: today)
+        let canceled = try #require(try ledger.recurringStreams().first)
+        #expect(canceled.isHidden && !canceled.isActiveOutflow)
+        #expect(Recurring.monthlyTotal([canceled]) == 0)
+        let threeMonthsLater = LocalDate(year: 2027, month: 2, day: 28)
+        #expect(try ledger.materializeDueManualRecurring(through: threeMonthsLater) == 0)
+
+        // Resume months later: advances predictedNextDate strictly past today so missed months aren't backfilled.
+        try ledger.setStreamCanceled(false, for: stream.id, today: threeMonthsLater)
+        let resumed = try #require(try ledger.recurringStreams().first)
+        #expect(!resumed.isHidden && resumed.isActiveOutflow)
+        #expect(resumed.predictedNextDate == LocalDate(year: 2027, month: 3, day: 23))
+        #expect(try ledger.materializeDueManualRecurring(through: threeMonthsLater) == 0)
+    }
 }
 
 /// E-11: a V2 store opens with V3 and keeps everything.

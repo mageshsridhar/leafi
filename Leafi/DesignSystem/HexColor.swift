@@ -9,18 +9,37 @@ struct HexColor: Hashable, Sendable {
     }
 
     init?(_ hex: String) {
-        let s = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
-        guard s.count == 6, let value = Int(s, radix: 16) else { return nil }
+        let utf8 = hex.utf8
+        var i = utf8.startIndex
+        if i < utf8.endIndex && utf8[i] == 35 { utf8.formIndex(after: &i) } // '#'
+        var value = 0
+        var count = 0
+        while i < utf8.endIndex {
+            let b = utf8[i]
+            let nibble: Int
+            if b >= 48 && b <= 57 { nibble = Int(b - 48) }
+            else if b >= 65 && b <= 70 { nibble = Int(b - 55) }
+            else if b >= 97 && b <= 102 { nibble = Int(b - 87) }
+            else { return nil }
+            value = (value << 4) | nibble
+            count += 1
+            if count > 6 { return nil }
+            utf8.formIndex(after: &i)
+        }
+        guard count == 6 else { return nil }
         self.init(red: (value >> 16) & 0xFF, green: (value >> 8) & 0xFF, blue: value & 0xFF)
+    }
+
+    private static let linearLUT: [Double] = (0...255).map { c in
+        let v = Double(c) / 255
+        return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
     }
 
     /// WCAG relative luminance, 0 (black) to 1 (white).
     var luminance: Double {
-        func linear(_ c: Int) -> Double {
-            let v = Double(c) / 255
-            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        0.2126 * Self.linearLUT[min(255, max(0, red))]
+            + 0.7152 * Self.linearLUT[min(255, max(0, green))]
+            + 0.0722 * Self.linearLUT[min(255, max(0, blue))]
     }
 
     /// V-14: luminance above 0.45 means dark text reads better.

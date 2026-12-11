@@ -24,20 +24,39 @@ struct ConnectionRecovery {
     func recover(in environment: PlaidEnvironment) async -> Int {
         guard let ids = try? await secrets.accessTokenItemIDs(), !ids.isEmpty else { return 0 }
         let known = Set(((try? context.fetch(FetchDescriptor<PlaidItemRecord>())) ?? []).map(\.itemID))
-        var restored = 0
-        for itemID in ids where !known.contains(itemID) {
-            guard let token = try? await secrets.read(.accessToken(itemID: itemID)),
-                  token.hasPrefix("access-\(environment.rawValue)-") else { continue }
-            let institutionID = (try? await lookup.institutionID(accessToken: token)) ?? nil
-            var institution: PlaidInstitution?
-            if let institutionID { institution = try? await lookup.institution(id: institutionID) }
-            let item = PlaidItemRecord(itemID: itemID, institutionID: institutionID ?? "", institutionName: institution?.name ?? "Bank")
-            item.primaryColorHex = institution?.primaryColor
-            item.logoPNG = institution?.logoPNG
-            context.insert(item)
-            restored += 1
+        let missing = ids.filter { !known.contains($0) }
+        guard !missing.isEmpty else { return 0 }
+
+        let prefix = "access-\(environment.rawValue)-"
+        let secrets = self.secrets
+        let lookup = self.lookup
+
+        let recovered: [(itemID: String, institutionID: String, institution: PlaidInstitution?)] = await withTaskGroup(
+            of: (String, String, PlaidInstitution?)?.self
+        ) { group in
+            for itemID in missing {
+                group.addTask {
+                    guard let token = try? await secrets.read(.accessToken(itemID: itemID)),
+                          token.hasPrefix(prefix) else { return nil }
+                    let institutionID = (try? await lookup.institutionID(accessToken: token)) ?? nil
+                    var institution: PlaidInstitution?
+                    if let institutionID { institution = try? await lookup.institution(id: institutionID) }
+                    return (itemID, institutionID ?? "", institution)
+                }
+            }
+            var result: [(String, String, PlaidInstitution?)] = []
+            for await item in group { if let item { result.append(item) } }
+            return result
         }
-        if restored > 0 { try? context.save() }
-        return restored
+
+        for entry in recovered {
+            let item = PlaidItemRecord(itemID: entry.itemID, institutionID: entry.institutionID,
+                                       institutionName: entry.institution?.name ?? "Bank")
+            item.primaryColorHex = entry.institution?.primaryColor
+            item.logoPNG = entry.institution?.logoPNG
+            context.insert(item)
+        }
+        if !recovered.isEmpty { try? context.save() }
+        return recovered.count
     }
 }

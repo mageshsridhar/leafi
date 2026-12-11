@@ -5,30 +5,48 @@ import Foundation
 struct DayGroup: Identifiable, Hashable {
     let day: LocalDate
     let transactions: [CardTransaction]
-    var id: String { day.isoString }
     /// Plaid sign: positive means more went out than came in.
-    var net: Decimal { transactions.reduce(0) { $0 + $1.amount } }
+    let net: Decimal
+    var id: LocalDate { day }
+
+    init(day: LocalDate, transactions: [CardTransaction], net: Decimal? = nil) {
+        self.day = day
+        self.transactions = transactions
+        self.net = net ?? transactions.reduce(0) { $0 + $1.amount }
+    }
 
     static func group(_ transactions: [CardTransaction]) -> [DayGroup] {
-        Dictionary(grouping: transactions, by: \.date)
-            .map { DayGroup(day: $0.key, transactions: $0.value.sorted { ($0.isPending ? 0 : 1, $0.merchantName, $0.id) < ($1.isPending ? 0 : 1, $1.merchantName, $1.id) }) }
-            .sorted { $0.day > $1.day }
+        var buckets: [LocalDate: (txns: [CardTransaction], net: Decimal)] = [:]
+        buckets.reserveCapacity(min(transactions.count, 365))
+        for t in transactions {
+            if var entry = buckets[t.date] {
+                entry.txns.append(t)
+                entry.net += t.amount
+                buckets[t.date] = entry
+            } else {
+                buckets[t.date] = ([t], t.amount)
+            }
+        }
+        return buckets.map { day, entry in
+            let sorted = entry.txns.count <= 1 ? entry.txns : entry.txns.sorted {
+                if $0.isPending != $1.isPending { return $0.isPending }
+                if $0.merchantName != $1.merchantName { return $0.merchantName < $1.merchantName }
+                return $0.id < $1.id
+            }
+            return DayGroup(day: day, transactions: sorted, net: entry.net)
+        }
+        .sorted { $0.day > $1.day }
     }
+
+    private static let weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 
     /// "Today", "Yesterday", "Friday, Nov 21", or with the year when it isn't this year.
     static func label(for day: LocalDate, today: LocalDate) -> String {
         if day == today { return "Today" }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
-        let todayDate = calendar.date(from: DateComponents(year: today.year, month: today.month, day: today.day))!
-        if calendar.dateComponents([.day], from: date, to: todayDate).day == 1 { return "Yesterday" }
-        let f = DateFormatter()
-        f.calendar = calendar
-        f.timeZone = calendar.timeZone
-        f.locale = Locale(identifier: "en_US")
-        f.dateFormat = day.year == today.year ? "EEEE, MMM d" : "EEEE, MMM d, yyyy"
-        return f.string(from: date)
+        if today.daysSinceEpoch - day.daysSinceEpoch == 1 { return "Yesterday" }
+        let weekday = weekdayNames[day.weekdaySundayZero]
+        let month = MonthKey(year: day.year, month: day.month).shortName
+        return day.year == today.year ? "\(weekday), \(month) \(day.day)" : "\(weekday), \(month) \(day.day), \(day.year)"
     }
 }
 

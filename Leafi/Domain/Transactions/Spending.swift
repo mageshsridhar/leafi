@@ -5,9 +5,11 @@ enum Spending {
     /// BR-1: everything spent on linked cards in the month, minus refunds.
     /// Transfers, card payments and income are not spending.
     static func walletTotal(_ transactions: [CardTransaction], in month: MonthKey) -> Decimal {
-        transactions
-            .filter { $0.effectiveDate.monthKey == month && !CategoryID.nonSpending.contains($0.category) }
-            .reduce(0) { $0 + $1.amount }
+        var total: Decimal = 0
+        for t in transactions where t.effectiveDate.monthKey == month && t.category.isSpending {
+            total += t.amount
+        }
+        return total
     }
 
     struct Slice: Hashable, Sendable { let category: CategoryID; let amount: Decimal }
@@ -15,11 +17,17 @@ enum Spending {
     /// Spending by category in the month (BR-1 rules), largest first, refunds netted.
     /// Categories that net to zero or less are left out.
     static func byCategory(_ transactions: [CardTransaction], in month: MonthKey) -> [Slice] {
-        Dictionary(grouping: transactions.filter { $0.effectiveDate.monthKey == month && !CategoryID.nonSpending.contains($0.category) },
-                   by: \.category)
-            .map { Slice(category: $0.key, amount: $0.value.reduce(0) { $0 + $1.amount }) }
-            .filter { $0.amount > 0 }
-            .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : $0.category.rawValue < $1.category.rawValue }
+        var totals: [CategoryID: Decimal] = [:]
+        for t in transactions where t.effectiveDate.monthKey == month && t.category.isSpending {
+            totals[t.category, default: 0] += t.amount
+        }
+        var slices: [Slice] = []
+        slices.reserveCapacity(totals.count)
+        for (cat, amount) in totals where amount > 0 {
+            slices.append(Slice(category: cat, amount: amount))
+        }
+        slices.sort { $0.amount != $1.amount ? $0.amount > $1.amount : $0.category.rawValue < $1.category.rawValue }
+        return slices
     }
 
     /// BR-2: spending per budgeted category, skipping excluded transactions and cards

@@ -31,14 +31,42 @@ enum Theme {
 
     /// Category colors used by icons, bars and charts.
     static func color(for category: CategoryID) -> Color {
-        Color(hex: categoryHex[category] ?? "#8E8E93")
+        categoryColors[category] ?? defaultCategoryColor
     }
 
-    private static let categoryHex: [CategoryID: String] = [
-        .foodAndDrink: "#3FA34D", .generalMerchandise: "#9B5DE5", .transportation: "#3A7BE2", .travel: "#00A3C4",
-        .entertainment: "#E8B730", .rentAndUtilities: "#2FB3C0", .generalServices: "#7A7AF0", .personalCare: "#E85D9B",
-        .medical: "#E5484D", .homeImprovement: "#B07D48", .bankFees: "#8E8E93", .governmentAndNonProfit: "#5C8A6E",
-        .income: "#2FAE57", .other: "#8E8E93",
+    /// Chart color for a category, optionally switching to a deuteranopia/protanopia-safe palette.
+    static func chartColor(for category: CategoryID, accessible: Bool) -> Color {
+        accessible ? (accessibleCategoryColors[category] ?? defaultCategoryColor) : color(for: category)
+    }
+
+    private static let defaultCategoryColor = Color(hex: "#8E8E93")
+
+    private static let categoryColors: [CategoryID: Color] = [
+        .foodAndDrink: Color(hex: "#3FA34D"), .generalMerchandise: Color(hex: "#9B5DE5"),
+        .transportation: Color(hex: "#3A7BE2"), .travel: Color(hex: "#00A3C4"),
+        .entertainment: Color(hex: "#E8B730"), .rentAndUtilities: Color(hex: "#2FB3C0"),
+        .generalServices: Color(hex: "#7A7AF0"), .personalCare: Color(hex: "#E85D9B"),
+        .medical: Color(hex: "#E5484D"), .homeImprovement: Color(hex: "#B07D48"),
+        .bankFees: Color(hex: "#8E8E93"), .governmentAndNonProfit: Color(hex: "#5C8A6E"),
+        .income: Color(hex: "#2FAE57"), .other: Color(hex: "#8E8E93"),
+    ]
+
+    /// Okabe-Ito-inspired palette tuned for deuteranopia and protanopia distinguishability.
+    private static let accessibleCategoryColors: [CategoryID: Color] = [
+        .rentAndUtilities: Color(hex: "#0072B2"),   // deep blue
+        .foodAndDrink: Color(hex: "#E69F00"),       // amber orange
+        .travel: Color(hex: "#56B4E9"),             // sky blue
+        .generalMerchandise: Color(hex: "#CC79A7"), // reddish purple
+        .transportation: Color(hex: "#009E73"),     // bluish green
+        .entertainment: Color(hex: "#D55E00"),      // vermilion
+        .generalServices: Color(hex: "#332288"),    // indigo
+        .personalCare: Color(hex: "#AA4499"),       // magenta
+        .medical: Color(hex: "#882255"),            // wine
+        .homeImprovement: Color(hex: "#999933"),    // olive
+        .bankFees: Color(hex: "#6B7280"),           // slate
+        .governmentAndNonProfit: Color(hex: "#44AA99"), // teal
+        .income: Color(hex: "#0072B2"),
+        .other: Color(hex: "#6B7280"),
     ]
 
     private static func dynamic(light: String, dark: String) -> Color {

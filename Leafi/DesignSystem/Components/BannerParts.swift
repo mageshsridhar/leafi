@@ -11,13 +11,12 @@ extension BudgetHealth {
 }
 
 extension MonthKey {
-    private static let calendar: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.locale = Locale(identifier: "en_US")
-        return c
-    }()
-    var name: String { Self.calendar.standaloneMonthSymbols[month - 1] }
-    var shortName: String { Self.calendar.shortStandaloneMonthSymbols[month - 1] }
+    private static let names = ["January", "February", "March", "April", "May", "June",
+                                "July", "August", "September", "October", "November", "December"]
+    private static let shortNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    var name: String { Self.names[month - 1] }
+    var shortName: String { Self.shortNames[month - 1] }
 }
 
 /// The translucent pill used on banners ("● $445 left in budgets · on track").
@@ -88,7 +87,7 @@ struct BannerButton: View {
 /// Lays out content over a health banner at the top of a scrolling screen (V-5).
 struct BannerScreen<Header: View, Content: View>: View {
     /// Coordinate space of the screen's content, for measuring where the banner should end.
-    static var space: String { "BannerScreen" }
+    nonisolated static var space: String { "BannerScreen" }
     private static var overscroll: CGFloat { 400 }
 
     /// Nil when budgets are off; only the ambient glow supports that.
@@ -118,11 +117,11 @@ struct BannerScreen<Header: View, Content: View>: View {
             .padding(.bottom, 24)
             .coordinateSpace(.named(Self.space))
             .background(alignment: .top) {
-                let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
-                Group {
-                    if !backdrop { Color.clear }
-                    else if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health ?? .onTrack) }
-                }
+                if backdrop {
+                    let mask = BannerLayout.maskSizes(solidEnd: bannerHeight, fade: fade, overscroll: Self.overscroll)
+                    Group {
+                        if ambient { AmbientGlow(health: health) } else { GradientBanner(health: health ?? .onTrack) }
+                    }
                     .frame(height: mask.solid + mask.fade)
                     .mask(alignment: .top) {
                         // A solid block plus a fixed fade strip: height changes just move frames,
@@ -139,6 +138,7 @@ struct BannerScreen<Header: View, Content: View>: View {
                     .opacity(glowHidden ? 0 : 1)
                     .animation(.smooth(duration: 0.45), value: bannerHeight)
                     .animation(.smooth(duration: 0.45), value: fade)
+                }
             }
         }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
